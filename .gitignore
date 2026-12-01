@@ -1,0 +1,20 @@
+# Environment & Secrets
+.env
+*.pem
+*serviceAccount*.json
+
+# Backend (Java / Maven / Gradle)
+target/
+.gradle/
+build/
+
+# Frontend (Node / Vite)
+node_modules/
+dist/
+
+# IDE & OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db

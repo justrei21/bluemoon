@@ -1,8 +1,5 @@
 # ARCHITECTURE: BlueMoon (Phase 1)
 
-> Dựa trên `SPEC.md` (ĐÃ DUYỆT). Nếu mâu thuẫn, `SPEC.md` được ưu tiên.
-> Tài liệu này không chứa code ứng dụng. `docs/openapi.yaml` được viết và duyệt ở bước sau.
-
 ## 1. Cấu trúc Monorepo
 
 ```text
