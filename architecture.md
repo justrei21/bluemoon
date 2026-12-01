@@ -90,17 +90,17 @@ Không sửa migration đã merge vào `dev`; thay đổi schema luôn là file 
 **Nền tảng:** Java 21 (LTS), Maven qua Maven Wrapper, MySQL **8.4 LTS**, Node.js ≥ 22 LTS, npm, JavaScript (JSX).
 
 ### 2.1 Backend
-| Thư viện (artifact) | Nhánh mục tiêu / Quản lý phiên bản |
+| Thư viện (artifact) | Phiên bản chốt thực tế / Quản lý phiên bản |
 |---|---|
-| `spring-boot-starter-parent` | `3.5.x` (bản vá ổn định mới nhất nhánh 3.5; lưu ý OSS EOL 06/2026, phù hợp phạm vi đồ án) |
-| `spring-boot-starter-web`, `-security`, `-data-jpa`, `-validation` | Theo parent |
-| `flyway-core`, `flyway-mysql` | Theo parent |
-| `mysql-connector-j` | Theo parent |
-| `lombok` | Theo parent |
-| `com.github.ben-manes.caffeine:caffeine` (rate limit in-memory) | Theo parent |
-| `jjwt-api`, `jjwt-impl`, `jjwt-jackson` | Nhánh `0.12.x` (chốt bản chính xác ở GĐ 0) |
-| `springdoc-openapi-starter-webmvc-ui` | Nhánh `2.8.x` (tương thích Spring Boot 3.5; không dùng nhánh 3.x) |
-| *Test:* `spring-boot-starter-test`, `spring-security-test`, `spring-boot-testcontainers`, Testcontainers `junit-jupiter` và `mysql` | Theo parent |
+| `spring-boot-starter-parent` | `3.5.16` (nhánh 3.5; lưu ý OSS EOL 06/2026, phù hợp phạm vi đồ án) |
+| `spring-boot-starter-web`, `-security`, `-data-jpa`, `-validation` | Theo parent (`3.5.16`) |
+| `flyway-core`, `flyway-mysql` | Theo parent (`11.7.2`) |
+| `mysql-connector-j` | Theo parent (`9.7.0`) |
+| `lombok` | Theo parent (`1.18.46`) |
+| `com.github.ben-manes.caffeine:caffeine` (rate limit in-memory) | Theo parent (`3.2.4`) |
+| `jjwt-api`, `jjwt-impl`, `jjwt-jackson` | `0.12.7` |
+| `springdoc-openapi-starter-webmvc-ui` | `2.8.17` (tương thích Spring Boot 3.5; không dùng nhánh 3.x) |
+| *Test:* `spring-boot-starter-test`, `spring-security-test`, `spring-boot-testcontainers`, Testcontainers `junit-jupiter` và `mysql` | Theo parent (`spring-boot-starter-test` / `spring-boot-testcontainers` `3.5.16`, `spring-security-test` `6.5.11`, Testcontainers `1.21.4`) |
 
 "Theo parent" nghĩa là không ghi `<version>`. Lombok: không dùng `@Data`, `@ToString`, `@EqualsAndHashCode` trên Entity.
 
