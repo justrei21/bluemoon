@@ -139,13 +139,13 @@ APP_CORS_ALLOWED_ORIGINS=
 
 | File | Nội dung |
 |---|---|
-| `application.yml` | Bí mật chỉ viết dạng `${TEN_BIEN}`, **không có `:mặc-định`** (ngoại lệ duy nhất là nhóm `BOOTSTRAP_ADMIN_*` dùng mặc định rỗng `${BOOTSTRAP_ADMIN_*:}` để không chặn khởi động khi DB đã có `ADMIN`, và vẫn bị `SecretValidator.validateBootstrapAdmin` chặn khi rỗng); `ddl-auto: validate`; `open-in-view: false`; Flyway bật; Springdoc **tắt**; không đặt profile mặc định là `dev`. Giá trị không bí mật có mặc định: thời hạn JWT, ngưỡng rate limit, `app.billing.due-day: 15`, `app.billing.startup-catchup-enabled: true` |
-| `application-dev.yml` | Bật `api-docs` và `swagger-ui`; cho phép đặt `app.billing.startup-catchup-enabled: false` khi cần demo nút tạo đợt thu thủ công; log phục vụ phát triển nhưng không log tham số SQL nhạy cảm; không chứa bí mật |
+| `application.yml` | Bí mật bắt buộc (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `APP_CORS_ALLOWED_ORIGINS`) chỉ viết dạng `${TEN_BIEN}`, **không có `:mặc-định`**; ngoại lệ duy nhất là 5 biến `BOOTSTRAP_ADMIN_{USERNAME,PASSWORD,FULL_NAME,EMAIL,PHONE}` dưới `app.bootstrap-admin.*` được phép dùng mặc định rỗng `${...:}` để không chặn khởi động khi DB đã có `ADMIN` (vẫn bị `SecretValidator.validateBootstrapAdmin` chặn khi rỗng hoặc còn `${`); `ddl-auto: validate`; `open-in-view: false`; `hibernate.jdbc.time_zone: UTC`; `jackson.deserialization.fail-on-unknown-properties: true`; Flyway bật; Springdoc **tắt**; không đặt profile mặc định là `dev`. Giá trị không bí mật có mặc định: thời hạn JWT, ngưỡng rate limit (`trusted-proxy-cidrs: []`), `app.billing.due-day: 15`, `app.billing.startup-catchup-enabled: true` |
+| `application-dev.yml` | Bật `api-docs` và `swagger-ui`; đặt `app.billing.startup-catchup-enabled: false` (tránh tự sinh hóa đơn bù khi dev bật/tắt server liên tục); log phục vụ phát triển (`vn.bluemoon: DEBUG`) nhưng không log tham số SQL nhạy cảm; không chứa bí mật |
 | `frontend/.env.example` | Chỉ `VITE_API_BASE_URL=`. Mọi biến `VITE_*` là công khai |
 
-- Properties bí mật dùng `@Validated` kèm kiểm tra lúc khởi động **từ chối giá trị rỗng hoặc còn chuỗi `${`**.
+- Properties không bí mật dùng `@Validated` (`AppProperties`); các bí mật khởi động (`DB_*`, `JWT_SECRET`, `APP_CORS_ALLOWED_ORIGINS`) được `StartupSecretCheck` + `SecretValidator` kiểm tra ngay lúc khởi động, **từ chối giá trị rỗng, còn chuỗi `${`, hoặc wildcard `*` trong CORS**.
 - `JWT_SECRET`: Base64 của ít nhất 32 byte ngẫu nhiên.
-- Biến `BOOTSTRAP_ADMIN_*` chỉ bắt buộc khi database chưa có `ADMIN`. Biến SePay, mail, Firebase chỉ thêm ở phase tương ứng.
+- Biến `BOOTSTRAP_ADMIN_*` không gắn `@NotBlank`/`@Email` trên `AppProperties` và chỉ bắt buộc khi DB chưa có `ADMIN` (được `SecretValidator.validateBootstrapAdmin` kiểm tra khi gọi `UserService.createBootstrapAdmin`). Biến SePay, mail, Firebase chỉ thêm ở phase tương ứng.
 - Spring Boot không tự đọc `.env`: người chạy nạp biến qua shell hoặc cấu hình run của IDE.
 
 ## 3. Thiết kế Database Phase 1 (MySQL 8)
