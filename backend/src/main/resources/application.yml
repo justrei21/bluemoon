@@ -40,6 +40,14 @@ app:
     register-max-requests: 5
     register-window-minutes: 60
     trust-proxy-headers: false
+    # Danh sách CIDR proxy tin cậy cho phép đọc header IP (mặc định rỗng = chỉ lấy remoteAddr)
+    trusted-proxy-cidrs: []
   billing:
     due-day: 15
     startup-catchup-enabled: true
+  bootstrap-admin:
+    username: ${BOOTSTRAP_ADMIN_USERNAME:}
+    password: ${BOOTSTRAP_ADMIN_PASSWORD:}
+    full-name: ${BOOTSTRAP_ADMIN_FULL_NAME:}
+    email: ${BOOTSTRAP_ADMIN_EMAIL:}
+    phone: ${BOOTSTRAP_ADMIN_PHONE:}

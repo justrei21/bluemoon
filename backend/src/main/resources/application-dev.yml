@@ -4,6 +4,10 @@ springdoc:
   swagger-ui:
     enabled: true
 
+app:
+  billing:
+    startup-catchup-enabled: false
+
 logging:
   level:
     vn.bluemoon: DEBUG

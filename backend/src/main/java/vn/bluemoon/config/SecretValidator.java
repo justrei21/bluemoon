@@ -44,27 +44,6 @@ public class SecretValidator {
         }
     }
 
-    public void validateCorsAllowedOrigins(String rawOrigins) {
-        validateRequiredText("app.cors.allowed-origins (APP_CORS_ALLOWED_ORIGINS)", rawOrigins);
-        String[] parts = rawOrigins.split(",", -1);
-        for (String part : parts) {
-            validateSingleCorsOrigin(part == null ? null : part.trim());
-        }
-    }
-
-    public void validateStartupSecrets(
-            String dbUrl,
-            String dbUsername,
-            String dbPassword,
-            AppProperties appProperties) {
-        validateDatasourceSecrets(dbUrl, dbUsername, dbPassword);
-        if (appProperties == null || appProperties.getJwt() == null || appProperties.getCors() == null) {
-            throw new IllegalStateException("Missing app security configuration properties");
-        }
-        validateJwtSecret(appProperties.getJwt().getSecret());
-        validateCorsAllowedOrigins(appProperties.getCors().getAllowedOrigins());
-    }
-
     public void validateBootstrapAdmin(AppProperties.BootstrapAdmin admin) {
         if (admin == null) {
             throw new IllegalStateException("Missing BOOTSTRAP_ADMIN_* configuration");
