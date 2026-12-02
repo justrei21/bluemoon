@@ -139,7 +139,7 @@ APP_CORS_ALLOWED_ORIGINS=
 
 | File | Nội dung |
 |---|---|
-| `application.yml` | Bí mật chỉ viết dạng `${TEN_BIEN}`, **không có `:mặc-định`**; `ddl-auto: validate`; `open-in-view: false`; Flyway bật; Springdoc **tắt**; không đặt profile mặc định là `dev`. Giá trị không bí mật có mặc định: thời hạn JWT, ngưỡng rate limit, `app.billing.due-day: 15`, `app.billing.startup-catchup-enabled: true` |
+| `application.yml` | Bí mật chỉ viết dạng `${TEN_BIEN}`, **không có `:mặc-định`** (ngoại lệ duy nhất là nhóm `BOOTSTRAP_ADMIN_*` dùng mặc định rỗng `${BOOTSTRAP_ADMIN_*:}` để không chặn khởi động khi DB đã có `ADMIN`, và vẫn bị `SecretValidator.validateBootstrapAdmin` chặn khi rỗng); `ddl-auto: validate`; `open-in-view: false`; Flyway bật; Springdoc **tắt**; không đặt profile mặc định là `dev`. Giá trị không bí mật có mặc định: thời hạn JWT, ngưỡng rate limit, `app.billing.due-day: 15`, `app.billing.startup-catchup-enabled: true` |
 | `application-dev.yml` | Bật `api-docs` và `swagger-ui`; cho phép đặt `app.billing.startup-catchup-enabled: false` khi cần demo nút tạo đợt thu thủ công; log phục vụ phát triển nhưng không log tham số SQL nhạy cảm; không chứa bí mật |
 | `frontend/.env.example` | Chỉ `VITE_API_BASE_URL=`. Mọi biến `VITE_*` là công khai |
 
