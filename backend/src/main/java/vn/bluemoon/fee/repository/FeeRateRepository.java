@@ -1,0 +1,53 @@
+package vn.bluemoon.fee.repository;
+
+import java.time.LocalDate;
+import java.util.List;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import vn.bluemoon.apartment.entity.ApartmentType;
+import vn.bluemoon.fee.entity.FeeRate;
+
+public interface FeeRateRepository extends JpaRepository<FeeRate, Long> {
+
+    /**
+     * Checks existence for (feeTypeId, apartmentType, effectiveFrom) without filtering deleted records.
+     * Supports {@code apartmentType == null} for general rates.
+     */
+    @Query("""
+            SELECT CASE WHEN COUNT(fr) > 0 THEN true ELSE false END
+            FROM FeeRate fr
+            WHERE fr.feeType.id = :feeTypeId
+              AND ((:apartmentType IS NULL AND fr.apartmentType IS NULL) OR fr.apartmentType = :apartmentType)
+              AND fr.effectiveFrom = :effectiveFrom
+            """)
+    boolean existsByFeeTypeIdAndApartmentTypeAndEffectiveFrom(
+            @Param("feeTypeId") Long feeTypeId,
+            @Param("apartmentType") ApartmentType apartmentType,
+            @Param("effectiveFrom") LocalDate effectiveFrom);
+
+    boolean existsByFeeTypeIdAndApartmentTypeKeyAndEffectiveFrom(
+            Long feeTypeId,
+            String apartmentTypeKey,
+            LocalDate effectiveFrom);
+
+    /**
+     * Returns the full history of rates for {@code feeTypeId} with {@code effectiveFrom <= cutoffDate}
+     * ordered by {@code effectiveFrom DESC, id DESC}, including both apartment-specific rates and
+     * general rates ({@code apartmentType IS NULL}).
+     *
+     * <p>The caller Service must select the latest rate per apartment type and prefer an exact
+     * apartment type match over the general rate ({@code apartmentType == null}).
+     */
+    @Query("""
+            SELECT fr FROM FeeRate fr
+            WHERE fr.feeType.id = :feeTypeId
+              AND fr.effectiveFrom <= :cutoffDate
+            ORDER BY fr.effectiveFrom DESC, fr.id DESC
+            """)
+    List<FeeRate> findEffectiveByFeeTypeIdAtDate(
+            @Param("feeTypeId") Long feeTypeId,
+            @Param("cutoffDate") LocalDate cutoffDate);
+
+    List<FeeRate> findAllByFeeTypeIdOrderByEffectiveFromDescIdDesc(Long feeTypeId);
+}
