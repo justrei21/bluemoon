@@ -19,6 +19,7 @@
 - **BẮT BUỘC** kiểm tra `status = ACTIVE` và `tokenVersion` trong DB ở `JwtAuthenticationFilter`; tăng `tokenVersion` trong cùng transaction khi đổi mật khẩu hoặc khoá tài khoản.
 - **BẮT BUỘC** dùng DTO whitelist riêng cho đăng ký, tạo `ADMIN`, đổi mật khẩu và bật chế độ từ chối trường lạ (`400`); không cho tự khoá mình hoặc khoá `ADMIN` đang `ACTIVE` cuối cùng.
 - **CẤM** hardcode mật khẩu DB, JWT secret, thông tin `BOOTSTRAP_ADMIN_*` hay đặt giá trị mặc định cho bí mật trong `application.yml`. Mọi bí mật đọc từ biến môi trường và bị từ chối khi khởi động nếu rỗng hoặc còn `${`.
+  - *Ngoại lệ duy nhất:* 5 biến `BOOTSTRAP_ADMIN_*` được phép dùng mặc định rỗng `${...:}` trong `application.yml` để không chặn khởi động khi DB đã có `ADMIN`, và bắt buộc qua `SecretValidator.validateBootstrapAdmin` chặn khi DB chưa có `ADMIN`.
 - **CẤM** trả mật khẩu, hash, OTP hoặc stack trace trong response/log. Ở Frontend, **CẤM** dùng `console.log` in token, header `Authorization`, mật khẩu; `AuthGuard` phải kiểm tra cả token, hạn dùng và `role`.
 
 ## 3. Luật Dữ liệu, Nghiệp vụ & Transaction
