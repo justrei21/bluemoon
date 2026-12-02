@@ -28,6 +28,28 @@ public class UserService {
     }
 
     /**
+     * Lightweight authentication snapshot containing only eager scalar user fields.
+     */
+    public record AuthSnapshot(Long id, UserRole role, UserStatus status, int tokenVersion) {
+    }
+
+    /**
+     * Reads minimal authentication state by user ID without touching lazy associations.
+     */
+    @Transactional(readOnly = true)
+    public Optional<AuthSnapshot> findAuthSnapshotById(Long id) {
+        if (id == null) {
+            return Optional.empty();
+        }
+        return userRepository.findById(id)
+                .map(user -> new AuthSnapshot(
+                        user.getId(),
+                        user.getRole(),
+                        user.getStatus(),
+                        user.getTokenVersion()));
+    }
+
+    /**
      * Creates the initial bootstrap ADMIN account if no ADMIN user exists yet.
      *
      * @return the newly persisted ADMIN user, or empty if an ADMIN already exists
