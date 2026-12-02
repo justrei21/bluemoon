@@ -32,9 +32,12 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
             @Param("householdId") Long householdId,
             @Param("cutoffDate") LocalDate cutoffDate);
 
+    /**
+     * Returns effective non-deleted vehicles for the given households on {@code cutoffDate}.
+     * Callers must ensure {@code householdIds} is non-null and non-empty.
+     */
     @Query("""
             SELECT v FROM Vehicle v
-            JOIN FETCH v.household h
             WHERE v.household.id IN :householdIds
               AND v.deleted = false
               AND v.registeredFrom <= :cutoffDate

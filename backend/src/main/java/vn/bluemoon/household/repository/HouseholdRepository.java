@@ -55,6 +55,6 @@ public interface HouseholdRepository extends JpaRepository<Household, Long> {
     Optional<Household> findByIdForUpdate(@Param("id") Long id);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT h FROM Household h WHERE h.apartment.id = :apartmentId AND h.status = 'ACTIVE' AND h.deleted = false")
+    @Query("SELECT h FROM Household h WHERE h.apartment.id = :apartmentId AND h.status = vn.bluemoon.household.entity.HouseholdStatus.ACTIVE AND h.deleted = false")
     Optional<Household> findActiveByApartmentIdForUpdate(@Param("apartmentId") Long apartmentId);
 }
