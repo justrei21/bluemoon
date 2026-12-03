@@ -1,0 +1,6605 @@
+openapi: 3.0.3
+info:
+  title: BlueMoon Apartment Management API (Phase 1)
+  version: 1.0.0
+  description: |
+    API Contract chuẩn cho Hệ thống Quản lý Chung cư BlueMoon — Phase 1 (Nhóm A & Nhóm B).
+    - Ngày nghiệp vụ: `YYYY-MM-DD` (múi giờ `Asia/Ho_Chi_Minh`).
+    - Thời điểm hệ thống: ISO 8601 UTC (`date-time`).
+    - Tiền, đơn giá, diện tích, chỉ số: `BigDecimal` / `DECIMAL(15,2)` serialize thành JSON number.
+    - Lỗi phân quyền: chưa đăng nhập trả `401 UNAUTHORIZED`; sai vai trò trả `403 FORBIDDEN`; không thuộc sở hữu trả `404 NOT_FOUND`.
+servers:
+  - url: http://localhost:8080
+    description: Local development server
+tags:
+  - name: Auth
+    description: Đăng ký và đăng nhập (Public, có Rate Limit)
+  - name: Profile
+    description: Hồ sơ và đổi mật khẩu của người dùng hiện tại
+  - name: Admin Users
+    description: Quản trị tài khoản (duyệt, từ chối, liên kết nhân khẩu, khóa/mở khóa, tạo ADMIN)
+  - name: Audit Logs
+    description: Tra cứu nhật ký thao tác quản trị
+  - name: Apartments
+    description: Quản lý tầng và căn hộ
+  - name: Households
+    description: Quản lý hộ gia đình và chủ hộ
+  - name: Residents
+    description: Quản lý nhân khẩu
+  - name: Residency Changes
+    description: Lịch sử và ghi nhận biến đổi nhân khẩu
+  - name: Temporary Stays
+    description: Quản lý tạm trú và tạm vắng
+  - name: Vehicles
+    description: Quản lý phương tiện theo hộ gia đình
+  - name: Fee Units
+    description: Quản lý loại phí và lịch sử đơn giá
+  - name: Billing & Periods
+    description: Quản lý kỳ thu, sinh phí định kỳ và hóa đơn khoản thu lẻ (Bill)
+  - name: Utility Bills
+    description: Nhập tiện ích Điện, Nước, Internet lẻ và theo lô
+  - name: Invoices
+    description: Gom hóa đơn tổng (Invoice) và hủy hóa đơn
+  - name: Payments
+    description: Thu phí trực tiếp (mark-paid) và tra cứu biên nhận thanh toán
+  - name: Contributions
+    description: Quản lý loại quỹ, đợt đóng góp tự nguyện và ghi nhận đóng góp hộ gia đình
+  - name: Statistics
+    description: Thống kê thu phí, đóng góp và trang tổng quan Admin
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Bearer JWT trả về từ `POST /api/auth/login`
+
+  parameters:
+    PageParam:
+      name: page
+      in: query
+      required: false
+      description: Chỉ số trang tính từ 0
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+    SizeParam:
+      name: size
+      in: query
+      required: false
+      description: Số bản ghi mỗi trang (1..100)
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    SortParam:
+      name: sort
+      in: query
+      required: false
+      description: Tiêu chí sắp xếp dạng `field,asc` hoặc `field,desc`
+      schema:
+        type: string
+        maxLength: 100
+    IdPathParam:
+      name: id
+      in: path
+      required: true
+      description: ID bản ghi
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+
+  responses:
+    BadRequest400:
+      description: Dữ liệu đầu vào không hợp lệ, JSON sai/chứa trường lạ hoặc vi phạm quy tắc nghiệp vụ
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiErrorResponse'
+          examples:
+            badRequest:
+              summary: JSON hỏng hoặc chứa trường lạ
+              value:
+                success: false
+                error:
+                  code: BAD_REQUEST
+                  message: Request body contains unsupported fields
+                  fields: {}
+                timestamp: '2026-12-01T08:00:00Z'
+            validationError:
+              summary: Lỗi validation từng trường
+              value:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Validation failed
+                  fields:
+                    username: must not be blank
+                    amount: must be greater than 0
+                timestamp: '2026-12-01T08:00:00Z'
+            businessRule:
+              summary: Vi phạm quy tắc nghiệp vụ
+              value:
+                success: false
+                error:
+                  code: BUSINESS_RULE
+                  message: Service fee unit price must be between 2500 and 16500
+                  fields: {}
+                timestamp: '2026-12-01T08:00:00Z'
+    Unauthorized401:
+      description: Chưa xác thực, token không hợp lệ/hết hạn, sai tokenVersion hoặc tài khoản không ACTIVE
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiErrorResponse'
+          example:
+            success: false
+            error:
+              code: UNAUTHORIZED
+              message: Invalid or expired authentication token
+              fields: {}
+            timestamp: '2026-12-01T08:00:00Z'
+    Forbidden403:
+      description: Không có quyền truy cập tài nguyên này
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiErrorResponse'
+          example:
+            success: false
+            error:
+              code: FORBIDDEN
+              message: Access denied
+              fields: {}
+            timestamp: '2026-12-01T08:00:00Z'
+    NotFound404:
+      description: Không tìm thấy tài nguyên hoặc tài nguyên không thuộc quyền sở hữu
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiErrorResponse'
+          example:
+            success: false
+            error:
+              code: NOT_FOUND
+              message: Resource not found
+              fields: {}
+            timestamp: '2026-12-01T08:00:00Z'
+    Conflict409:
+      description: Xung đột dữ liệu, trùng khóa duy nhất hoặc xung đột trạng thái/khóa dòng
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiErrorResponse'
+          example:
+            success: false
+            error:
+              code: CONFLICT
+              message: Duplicate data violates unique constraint
+              fields: {}
+            timestamp: '2026-12-01T08:00:00Z'
+    RateLimited429:
+      description: Vượt giới hạn số lần gọi / đăng nhập sai cho phép
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiErrorResponse'
+          example:
+            success: false
+            error:
+              code: RATE_LIMITED
+              message: Too many requests, please try again later
+              fields: {}
+            timestamp: '2026-12-01T08:00:00Z'
+    InternalError500:
+      description: Lỗi hệ thống nội bộ
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiErrorResponse'
+          example:
+            success: false
+            error:
+              code: INTERNAL_ERROR
+              message: An internal server error occurred
+              fields: {}
+            timestamp: '2026-12-01T08:00:00Z'
+
+  schemas:
+    # ===== Envelope & Error Schemas =====
+    ErrorBody:
+      type: object
+      required:
+        - code
+        - message
+        - fields
+      properties:
+        code:
+          type: string
+          example: VALIDATION_ERROR
+        message:
+          type: string
+          example: Validation failed
+        fields:
+          type: object
+          additionalProperties:
+            type: string
+          description: Bản đồ lỗi theo từng trường (object rỗng `{}` khi không có lỗi theo trường)
+
+    ApiErrorResponse:
+      type: object
+      required:
+        - success
+        - error
+        - timestamp
+      properties:
+        success:
+          type: boolean
+          enum:
+            - false
+          example: false
+        error:
+          $ref: '#/components/schemas/ErrorBody'
+        timestamp:
+          type: string
+          format: date-time
+          example: '2026-12-01T08:00:00Z'
+
+    ApiResponseEnvelope:
+      type: object
+      required:
+        - success
+      properties:
+        success:
+          type: boolean
+          enum:
+            - true
+          example: true
+        message:
+          type: string
+          nullable: true
+          example: OK
+
+    ApiEmptyResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              nullable: true
+              example: null
+
+    # ===== Enums (khớp 100% Java Entity & V1__init_phase1.sql) =====
+    UserRole:
+      type: string
+      enum:
+        - ADMIN
+        - USER
+
+    UserStatus:
+      type: string
+      enum:
+        - PENDING
+        - ACTIVE
+        - REJECTED
+        - LOCKED
+
+    FloorType:
+      type: string
+      enum:
+        - KIOT
+        - PODIUM
+        - RESIDENTIAL
+        - PENTHOUSE
+
+    ApartmentType:
+      type: string
+      enum:
+        - KIOT
+        - STANDARD
+        - PENTHOUSE
+
+    ApartmentStatus:
+      type: string
+      enum:
+        - NOT_HANDED_OVER
+        - VACANT
+        - OCCUPIED
+
+    HouseholdStatus:
+      type: string
+      enum:
+        - ACTIVE
+        - ENDED
+
+    Gender:
+      type: string
+      enum:
+        - MALE
+        - FEMALE
+        - OTHER
+
+    ResidenceType:
+      type: string
+      enum:
+        - PERMANENT
+        - TEMPORARY
+
+    ResidentStatus:
+      type: string
+      enum:
+        - ACTIVE
+        - MOVED_OUT
+        - DECEASED
+        - INACTIVE
+
+    ResidencyChangeType:
+      type: string
+      enum:
+        - MOVE_IN
+        - MOVE_OUT
+        - TRANSFER
+        - BIRTH
+        - DEATH
+        - HEAD_CHANGE
+        - CORRECTION
+
+    TemporaryStayStatus:
+      type: string
+      enum:
+        - ACTIVE
+        - ENDED
+        - CANCELLED
+
+    VehicleType:
+      type: string
+      enum:
+        - MOTORBIKE
+        - CAR
+
+    VehicleStatus:
+      type: string
+      enum:
+        - ACTIVE
+        - CANCELLED
+
+    FeeTypeCode:
+      type: string
+      enum:
+        - SERVICE
+        - MANAGEMENT
+        - PARKING_MOTORBIKE
+        - PARKING_CAR
+        - ELECTRICITY
+        - WATER
+        - INTERNET
+
+    UtilityFeeTypeCode:
+      type: string
+      description: Sub-enum cho nghiệp vụ nhập tiện ích theo lô
+      enum:
+        - ELECTRICITY
+        - WATER
+        - INTERNET
+
+    BillStatus:
+      type: string
+      enum:
+        - UNPAID
+        - PAID
+        - CANCELLED
+
+    InvoiceStatus:
+      type: string
+      enum:
+        - UNPAID
+        - PAID
+        - CANCELLED
+
+    ContributionStatus:
+      type: string
+      enum:
+        - ACTIVE
+        - CLOSED
+        - CANCELLED
+
+    ResidentContributionStatus:
+      type: string
+      enum:
+        - PENDING
+        - PAID
+        - CANCELLED
+
+    PaymentMethod:
+      type: string
+      description: Phương thức thanh toán hợp lệ trong Phase 1
+      enum:
+        - CASH
+        - BANK_TRANSFER
+
+    StatisticsFilterMode:
+      type: string
+      description: Sub-enum cho biết kết quả thống kê đang lọc theo kỳ hay ngày thu
+      enum:
+        - BY_PERIOD
+        - BY_PAYMENT_DATE
+
+    # ===== Common Request Helper Schemas =====
+    OptionalReasonRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+          example: Thông tin chưa khớp hồ sơ cư dân
+
+    CancelReasonRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - reason
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+          example: Nhập nhầm dữ liệu kỳ thu
+
+    # ===== Group B: Auth, User & Audit Schemas =====
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - username
+        - password
+        - fullName
+        - email
+        - phone
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 50
+          example: cu_dan_01
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 72
+          example: Secret123!
+        fullName:
+          type: string
+          minLength: 1
+          maxLength: 150
+          example: Nguyễn Văn An
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          example: nguyenvanan@example.com
+        phone:
+          type: string
+          minLength: 8
+          maxLength: 20
+          example: '0912345678'
+
+    RegisterResponse:
+      type: object
+      required:
+        - id
+        - username
+        - fullName
+        - email
+        - phone
+        - role
+        - status
+        - createdAt
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 10
+        username:
+          type: string
+          example: cu_dan_01
+        fullName:
+          type: string
+          example: Nguyễn Văn An
+        email:
+          type: string
+          format: email
+          example: nguyenvanan@example.com
+        phone:
+          type: string
+          example: '0912345678'
+        role:
+          $ref: '#/components/schemas/UserRole'
+        status:
+          $ref: '#/components/schemas/UserStatus'
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-12-01T08:00:00Z'
+
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 50
+          example: admin
+        password:
+          type: string
+          format: password
+          minLength: 1
+          maxLength: 100
+          example: Secret123!
+
+    UserProfileResponse:
+      type: object
+      required:
+        - id
+        - username
+        - fullName
+        - email
+        - phone
+        - role
+        - status
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 10
+        username:
+          type: string
+          example: cu_dan_01
+        fullName:
+          type: string
+          example: Nguyễn Văn An
+        email:
+          type: string
+          format: email
+          example: nguyenvanan@example.com
+        phone:
+          type: string
+          example: '0912345678'
+        role:
+          $ref: '#/components/schemas/UserRole'
+        status:
+          $ref: '#/components/schemas/UserStatus'
+        residentId:
+          type: integer
+          format: int64
+          nullable: true
+          example: 12
+        householdId:
+          type: integer
+          format: int64
+          nullable: true
+          example: 3
+        apartmentCode:
+          type: string
+          nullable: true
+          maxLength: 20
+          example: T06-01
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    LoginResponse:
+      type: object
+      required:
+        - accessToken
+        - tokenType
+        - expiresIn
+        - expiresAt
+        - user
+      properties:
+        accessToken:
+          type: string
+          example: eyJhbGciOiJIUzI1NiJ9.example.signature
+        tokenType:
+          type: string
+          enum:
+            - Bearer
+          example: Bearer
+        expiresIn:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Thời hạn hiệu lực của JWT tính bằng giây
+          example: 86400
+        expiresAt:
+          type: string
+          format: date-time
+          example: '2026-12-02T08:00:00Z'
+        user:
+          $ref: '#/components/schemas/UserProfileResponse'
+
+    UpdateProfileRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - fullName
+        - email
+        - phone
+      properties:
+        fullName:
+          type: string
+          minLength: 1
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        phone:
+          type: string
+          minLength: 8
+          maxLength: 20
+
+    ChangePasswordRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - oldPassword
+        - newPassword
+      properties:
+        oldPassword:
+          type: string
+          format: password
+          minLength: 1
+          maxLength: 100
+        newPassword:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 72
+
+    CreateAdminRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - username
+        - password
+        - fullName
+        - email
+        - phone
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 50
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 72
+        fullName:
+          type: string
+          minLength: 1
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        phone:
+          type: string
+          minLength: 8
+          maxLength: 20
+
+    ApproveUserRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        residentId:
+          type: integer
+          format: int64
+          minimum: 1
+          nullable: true
+          description: ID nhân khẩu cần liên kết (tùy chọn; một nhân khẩu chỉ liên kết tối đa một tài khoản)
+
+    LinkResidentRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - residentId
+      properties:
+        residentId:
+          type: integer
+          format: int64
+          minimum: 1
+
+    UserAdminResponse:
+      type: object
+      required:
+        - id
+        - username
+        - fullName
+        - email
+        - phone
+        - role
+        - status
+        - tokenVersion
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        username:
+          type: string
+          maxLength: 50
+        fullName:
+          type: string
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        phone:
+          type: string
+          maxLength: 20
+        role:
+          $ref: '#/components/schemas/UserRole'
+        status:
+          $ref: '#/components/schemas/UserStatus'
+        tokenVersion:
+          type: integer
+          minimum: 0
+        residentId:
+          type: integer
+          format: int64
+          nullable: true
+        residentName:
+          type: string
+          nullable: true
+          maxLength: 150
+        householdId:
+          type: integer
+          format: int64
+          nullable: true
+        apartmentCode:
+          type: string
+          nullable: true
+          maxLength: 20
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    AuditLogResponse:
+      type: object
+      required:
+        - id
+        - action
+        - entityType
+        - createdAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        actorUserId:
+          type: integer
+          format: int64
+          nullable: true
+        actorUsername:
+          type: string
+          nullable: true
+          maxLength: 50
+        action:
+          type: string
+          maxLength: 60
+        entityType:
+          type: string
+          maxLength: 60
+        entityId:
+          type: integer
+          format: int64
+          nullable: true
+        detail:
+          type: object
+          additionalProperties: true
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    # ===== Group B: Apartment & Floor Schemas =====
+    FloorResponse:
+      type: object
+      required:
+        - id
+        - number
+        - type
+      properties:
+        id:
+          type: integer
+          format: int64
+        number:
+          type: integer
+          minimum: 1
+          maximum: 30
+        type:
+          $ref: '#/components/schemas/FloorType'
+
+    ApartmentResponse:
+      type: object
+      required:
+        - id
+        - floorId
+        - floorNumber
+        - code
+        - area
+        - type
+        - status
+        - deleted
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        floorId:
+          type: integer
+          format: int64
+        floorNumber:
+          type: integer
+          minimum: 1
+          maximum: 30
+        code:
+          type: string
+          maxLength: 20
+          example: T06-01
+        area:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+          exclusiveMinimum: true
+          example: 65.00
+        type:
+          $ref: '#/components/schemas/ApartmentType'
+        status:
+          $ref: '#/components/schemas/ApartmentStatus'
+        deleted:
+          type: boolean
+        activeHouseholdId:
+          type: integer
+          format: int64
+          nullable: true
+        activeHouseholdCode:
+          type: string
+          nullable: true
+          maxLength: 30
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    CreateApartmentRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - floorId
+        - code
+        - area
+        - type
+        - status
+      properties:
+        floorId:
+          type: integer
+          format: int64
+          minimum: 1
+        code:
+          type: string
+          minLength: 1
+          maxLength: 20
+          example: T06-07
+        area:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+          exclusiveMinimum: true
+          example: 75.50
+        type:
+          $ref: '#/components/schemas/ApartmentType'
+        status:
+          $ref: '#/components/schemas/ApartmentStatus'
+
+    UpdateApartmentRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - area
+        - type
+        - status
+      properties:
+        area:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+          exclusiveMinimum: true
+        type:
+          $ref: '#/components/schemas/ApartmentType'
+        status:
+          $ref: '#/components/schemas/ApartmentStatus'
+
+    # ===== Group B: Household & Resident Schemas =====
+    CreateInitialResidentPayload:
+      type: object
+      additionalProperties: false
+      required:
+        - fullName
+        - dateOfBirth
+        - gender
+        - residenceType
+      properties:
+        fullName:
+          type: string
+          minLength: 1
+          maxLength: 150
+        dateOfBirth:
+          type: string
+          format: date
+          example: '1988-05-12'
+        gender:
+          $ref: '#/components/schemas/Gender'
+        identityNumber:
+          type: string
+          maxLength: 30
+          nullable: true
+        phone:
+          type: string
+          maxLength: 20
+          nullable: true
+        relationshipToHead:
+          type: string
+          minLength: 1
+          maxLength: 50
+          example: Chủ hộ
+        residenceType:
+          $ref: '#/components/schemas/ResidenceType'
+
+    CreateHouseholdRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - apartmentId
+        - code
+        - startDate
+        - headResident
+      properties:
+        apartmentId:
+          type: integer
+          format: int64
+          minimum: 1
+        code:
+          type: string
+          minLength: 1
+          maxLength: 30
+          example: HO-T0601
+        startDate:
+          type: string
+          format: date
+          example: '2026-12-01'
+        headResident:
+          $ref: '#/components/schemas/CreateInitialResidentPayload'
+
+    UpdateHouseholdRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - startDate
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 30
+        startDate:
+          type: string
+          format: date
+
+    ChangeHouseholdHeadRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - headResidentId
+        - effectiveDate
+      properties:
+        headResidentId:
+          type: integer
+          format: int64
+          minimum: 1
+        effectiveDate:
+          type: string
+          format: date
+        reason:
+          type: string
+          maxLength: 500
+          nullable: true
+
+    EndHouseholdRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - endDate
+      properties:
+        endDate:
+          type: string
+          format: date
+        reason:
+          type: string
+          maxLength: 500
+          nullable: true
+
+    ResidentResponse:
+      type: object
+      required:
+        - id
+        - householdId
+        - apartmentCode
+        - fullName
+        - dateOfBirth
+        - gender
+        - relationshipToHead
+        - residenceType
+        - status
+        - deleted
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        householdId:
+          type: integer
+          format: int64
+        householdCode:
+          type: string
+          maxLength: 30
+        apartmentCode:
+          type: string
+          maxLength: 20
+        fullName:
+          type: string
+          maxLength: 150
+        dateOfBirth:
+          type: string
+          format: date
+        gender:
+          $ref: '#/components/schemas/Gender'
+        identityNumber:
+          type: string
+          nullable: true
+          maxLength: 30
+        phone:
+          type: string
+          nullable: true
+          maxLength: 20
+        relationshipToHead:
+          type: string
+          maxLength: 50
+        residenceType:
+          $ref: '#/components/schemas/ResidenceType'
+        status:
+          $ref: '#/components/schemas/ResidentStatus'
+        deleted:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    HouseholdResponse:
+      type: object
+      required:
+        - id
+        - apartmentId
+        - apartmentCode
+        - code
+        - status
+        - startDate
+        - deleted
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        apartmentId:
+          type: integer
+          format: int64
+        apartmentCode:
+          type: string
+          maxLength: 20
+        headResidentId:
+          type: integer
+          format: int64
+          nullable: true
+        headResidentName:
+          type: string
+          nullable: true
+          maxLength: 150
+        code:
+          type: string
+          maxLength: 30
+        status:
+          $ref: '#/components/schemas/HouseholdStatus'
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+          nullable: true
+        deleted:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    HouseholdDetailResponse:
+      type: object
+      required:
+        - id
+        - apartmentId
+        - apartmentCode
+        - code
+        - status
+        - startDate
+        - deleted
+        - members
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        apartmentId:
+          type: integer
+          format: int64
+        apartmentCode:
+          type: string
+          maxLength: 20
+        headResidentId:
+          type: integer
+          format: int64
+          nullable: true
+        headResidentName:
+          type: string
+          nullable: true
+          maxLength: 150
+        code:
+          type: string
+          maxLength: 30
+        status:
+          $ref: '#/components/schemas/HouseholdStatus'
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+          nullable: true
+        deleted:
+          type: boolean
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResidentResponse'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    CreateResidentRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - householdId
+        - fullName
+        - dateOfBirth
+        - gender
+        - relationshipToHead
+        - residenceType
+        - effectiveDate
+      properties:
+        householdId:
+          type: integer
+          format: int64
+          minimum: 1
+        fullName:
+          type: string
+          minLength: 1
+          maxLength: 150
+        dateOfBirth:
+          type: string
+          format: date
+        gender:
+          $ref: '#/components/schemas/Gender'
+        identityNumber:
+          type: string
+          maxLength: 30
+          nullable: true
+        phone:
+          type: string
+          maxLength: 20
+          nullable: true
+        relationshipToHead:
+          type: string
+          minLength: 1
+          maxLength: 50
+        residenceType:
+          $ref: '#/components/schemas/ResidenceType'
+        effectiveDate:
+          type: string
+          format: date
+        reason:
+          type: string
+          maxLength: 500
+          nullable: true
+
+    UpdateResidentRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - fullName
+        - dateOfBirth
+        - gender
+        - relationshipToHead
+        - residenceType
+      properties:
+        fullName:
+          type: string
+          minLength: 1
+          maxLength: 150
+        dateOfBirth:
+          type: string
+          format: date
+        gender:
+          $ref: '#/components/schemas/Gender'
+        identityNumber:
+          type: string
+          maxLength: 30
+          nullable: true
+        phone:
+          type: string
+          maxLength: 20
+          nullable: true
+        relationshipToHead:
+          type: string
+          minLength: 1
+          maxLength: 50
+        residenceType:
+          $ref: '#/components/schemas/ResidenceType'
+
+    RecordResidencyChangeRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - residentId
+        - type
+        - effectiveDate
+      properties:
+        residentId:
+          type: integer
+          format: int64
+          minimum: 1
+        type:
+          $ref: '#/components/schemas/ResidencyChangeType'
+        toHouseholdId:
+          type: integer
+          format: int64
+          minimum: 1
+          nullable: true
+          description: Bắt buộc với `TRANSFER` hoặc `MOVE_IN`
+        relationshipToHead:
+          type: string
+          maxLength: 50
+          nullable: true
+        effectiveDate:
+          type: string
+          format: date
+        reason:
+          type: string
+          maxLength: 500
+          nullable: true
+
+    ResidencyChangeResponse:
+      type: object
+      required:
+        - id
+        - residentId
+        - residentName
+        - recordedByUserId
+        - type
+        - effectiveDate
+        - createdAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        residentId:
+          type: integer
+          format: int64
+        residentName:
+          type: string
+          maxLength: 150
+        fromHouseholdId:
+          type: integer
+          format: int64
+          nullable: true
+        fromHouseholdCode:
+          type: string
+          nullable: true
+          maxLength: 30
+        toHouseholdId:
+          type: integer
+          format: int64
+          nullable: true
+        toHouseholdCode:
+          type: string
+          nullable: true
+          maxLength: 30
+        recordedByUserId:
+          type: integer
+          format: int64
+        recordedByUsername:
+          type: string
+          maxLength: 50
+        type:
+          $ref: '#/components/schemas/ResidencyChangeType'
+        effectiveDate:
+          type: string
+          format: date
+        reason:
+          type: string
+          nullable: true
+          maxLength: 500
+        createdAt:
+          type: string
+          format: date-time
+
+    # ===== Group B: Temporary Stay Schemas =====
+    CreateTemporaryResidenceRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - householdId
+        - fromDate
+        - toDate
+        - permanentAddress
+        - reason
+      properties:
+        residentId:
+          type: integer
+          format: int64
+          minimum: 1
+          nullable: true
+          description: Nếu trống thì tạo mới Resident `TEMPORARY` bằng thông tin cá nhân bên dưới trong cùng transaction
+        householdId:
+          type: integer
+          format: int64
+          minimum: 1
+        fullName:
+          type: string
+          maxLength: 150
+          nullable: true
+        dateOfBirth:
+          type: string
+          format: date
+          nullable: true
+        gender:
+          $ref: '#/components/schemas/Gender'
+        identityNumber:
+          type: string
+          maxLength: 30
+          nullable: true
+        phone:
+          type: string
+          maxLength: 20
+          nullable: true
+        relationshipToHead:
+          type: string
+          maxLength: 50
+          nullable: true
+        fromDate:
+          type: string
+          format: date
+        toDate:
+          type: string
+          format: date
+        permanentAddress:
+          type: string
+          minLength: 1
+          maxLength: 500
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+
+    ConvertPermanentRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - relationshipToHead
+        - effectiveDate
+      properties:
+        relationshipToHead:
+          type: string
+          minLength: 1
+          maxLength: 50
+        effectiveDate:
+          type: string
+          format: date
+        reason:
+          type: string
+          maxLength: 500
+          nullable: true
+
+    TemporaryResidenceResponse:
+      type: object
+      required:
+        - id
+        - residentId
+        - residentName
+        - householdId
+        - householdCode
+        - apartmentCode
+        - fromDate
+        - toDate
+        - permanentAddress
+        - reason
+        - status
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        residentId:
+          type: integer
+          format: int64
+        residentName:
+          type: string
+          maxLength: 150
+        householdId:
+          type: integer
+          format: int64
+        householdCode:
+          type: string
+          maxLength: 30
+        apartmentCode:
+          type: string
+          maxLength: 20
+        fromDate:
+          type: string
+          format: date
+        toDate:
+          type: string
+          format: date
+        permanentAddress:
+          type: string
+          maxLength: 500
+        reason:
+          type: string
+          maxLength: 500
+        status:
+          $ref: '#/components/schemas/TemporaryStayStatus'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    CreateTemporaryAbsenceRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - residentId
+        - fromDate
+        - toDate
+        - destination
+        - reason
+      properties:
+        residentId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Chỉ chấp nhận nhân khẩu thường trú (`PERMANENT`) đang hoạt động
+        fromDate:
+          type: string
+          format: date
+        toDate:
+          type: string
+          format: date
+        destination:
+          type: string
+          minLength: 1
+          maxLength: 500
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+
+    TemporaryAbsenceResponse:
+      type: object
+      required:
+        - id
+        - residentId
+        - residentName
+        - householdId
+        - apartmentCode
+        - fromDate
+        - toDate
+        - destination
+        - reason
+        - status
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        residentId:
+          type: integer
+          format: int64
+        residentName:
+          type: string
+          maxLength: 150
+        householdId:
+          type: integer
+          format: int64
+        apartmentCode:
+          type: string
+          maxLength: 20
+        fromDate:
+          type: string
+          format: date
+        toDate:
+          type: string
+          format: date
+        destination:
+          type: string
+          maxLength: 500
+        reason:
+          type: string
+          maxLength: 500
+        status:
+          $ref: '#/components/schemas/TemporaryStayStatus'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    # ===== Group B: Vehicle Schemas =====
+    CreateVehicleRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - householdId
+        - plate
+        - type
+        - registeredFrom
+      properties:
+        householdId:
+          type: integer
+          format: int64
+          minimum: 1
+        plate:
+          type: string
+          minLength: 3
+          maxLength: 20
+          example: 30K-12345
+        type:
+          $ref: '#/components/schemas/VehicleType'
+        registeredFrom:
+          type: string
+          format: date
+          example: '2026-12-01'
+
+    CancelVehicleRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - registeredTo
+      properties:
+        registeredTo:
+          type: string
+          format: date
+          example: '2026-12-31'
+
+    VehicleResponse:
+      type: object
+      required:
+        - id
+        - householdId
+        - householdCode
+        - apartmentCode
+        - plate
+        - type
+        - registeredFrom
+        - status
+        - deleted
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        householdId:
+          type: integer
+          format: int64
+        householdCode:
+          type: string
+          maxLength: 30
+        apartmentCode:
+          type: string
+          maxLength: 20
+        plate:
+          type: string
+          maxLength: 20
+        type:
+          $ref: '#/components/schemas/VehicleType'
+        registeredFrom:
+          type: string
+          format: date
+        registeredTo:
+          type: string
+          format: date
+          nullable: true
+        status:
+          $ref: '#/components/schemas/VehicleStatus'
+        deleted:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    # ===== Group A: Fee, Billing & Utility Schemas =====
+    FeeTypeResponse:
+      type: object
+      required:
+        - id
+        - code
+        - name
+      properties:
+        id:
+          type: integer
+          format: int64
+        code:
+          $ref: '#/components/schemas/FeeTypeCode'
+        name:
+          type: string
+          maxLength: 100
+
+    FeeRateResponse:
+      type: object
+      required:
+        - id
+        - feeTypeId
+        - feeTypeCode
+        - unitPrice
+        - effectiveFrom
+        - createdAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        feeTypeId:
+          type: integer
+          format: int64
+        feeTypeCode:
+          $ref: '#/components/schemas/FeeTypeCode'
+        apartmentType:
+          type: string
+          enum:
+            - KIOT
+            - STANDARD
+            - PENTHOUSE
+          nullable: true
+          description: Null nếu là đơn giá áp dụng chung cho mọi loại căn
+        unitPrice:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+          exclusiveMinimum: true
+          example: 10000.00
+        effectiveFrom:
+          type: string
+          format: date
+          example: '2026-12-01'
+        createdAt:
+          type: string
+          format: date-time
+
+    CreateFeeRateRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - feeTypeCode
+        - unitPrice
+        - effectiveFrom
+      properties:
+        feeTypeCode:
+          $ref: '#/components/schemas/FeeTypeCode'
+        apartmentType:
+          type: string
+          enum:
+            - KIOT
+            - STANDARD
+            - PENTHOUSE
+          nullable: true
+          description: Để null nếu áp dụng chung; cấm gán giá riêng theo loại căn cho phí xe
+        unitPrice:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+          exclusiveMinimum: true
+          description: Phí SERVICE 2500..16500; MANAGEMENT >= 7000; không cho phép đổi giá xe
+          example: 10000.00
+        effectiveFrom:
+          type: string
+          format: date
+          description: Bắt buộc là ngày 01 của tháng hiệu lực
+          example: '2027-01-01'
+
+    CollectionPeriodResponse:
+      type: object
+      required:
+        - id
+        - year
+        - month
+        - dueDate
+        - createdAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        year:
+          type: integer
+          minimum: 2000
+          maximum: 2100
+          example: 2026
+        month:
+          type: integer
+          minimum: 1
+          maximum: 12
+          example: 12
+        dueDate:
+          type: string
+          format: date
+          example: '2026-12-15'
+        createdAt:
+          type: string
+          format: date-time
+
+    GenerateBillingPeriodRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - year
+        - month
+        - dueDate
+      properties:
+        year:
+          type: integer
+          minimum: 2000
+          maximum: 2100
+          example: 2026
+        month:
+          type: integer
+          minimum: 1
+          maximum: 12
+          example: 12
+        dueDate:
+          type: string
+          format: date
+          example: '2026-12-15'
+
+    BillingGenerationResultResponse:
+      type: object
+      required:
+        - period
+        - createdCount
+        - skippedCount
+        - errorCount
+        - errors
+      properties:
+        period:
+          $ref: '#/components/schemas/CollectionPeriodResponse'
+        createdCount:
+          type: integer
+          minimum: 0
+        skippedCount:
+          type: integer
+          minimum: 0
+        errorCount:
+          type: integer
+          minimum: 0
+        errors:
+          type: array
+          items:
+            type: string
+
+    BillResponse:
+      type: object
+      required:
+        - id
+        - householdId
+        - apartmentId
+        - collectionPeriodId
+        - year
+        - month
+        - feeTypeCode
+        - feeTypeName
+        - amount
+        - status
+        - dueDate
+        - apartmentCode
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        householdId:
+          type: integer
+          format: int64
+        apartmentId:
+          type: integer
+          format: int64
+        collectionPeriodId:
+          type: integer
+          format: int64
+        year:
+          type: integer
+          minimum: 2000
+          maximum: 2100
+        month:
+          type: integer
+          minimum: 1
+          maximum: 12
+        feeTypeCode:
+          $ref: '#/components/schemas/FeeTypeCode'
+        feeTypeName:
+          type: string
+          maxLength: 100
+        feeRateId:
+          type: integer
+          format: int64
+          nullable: true
+        amount:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+          exclusiveMinimum: true
+          example: 650000.00
+        status:
+          $ref: '#/components/schemas/BillStatus'
+        dueDate:
+          type: string
+          format: date
+        apartmentCode:
+          type: string
+          maxLength: 20
+        unitPrice:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+          exclusiveMinimum: true
+          nullable: true
+        area:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+          exclusiveMinimum: true
+          nullable: true
+        vehicleCount:
+          type: integer
+          minimum: 0
+          nullable: true
+        vehiclePlates:
+          type: string
+          nullable: true
+        usageQuantity:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+          nullable: true
+        providerNoticeCode:
+          type: string
+          maxLength: 100
+          nullable: true
+        activeInvoiceId:
+          type: integer
+          format: int64
+          nullable: true
+        paymentReferenceCode:
+          type: string
+          maxLength: 32
+          nullable: true
+        qrCodeUrl:
+          type: string
+          maxLength: 1000
+          nullable: true
+        cancelReason:
+          type: string
+          maxLength: 500
+          nullable: true
+        cancelledAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    UtilityBillItemRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - apartmentCode
+        - feeTypeCode
+        - amount
+      properties:
+        apartmentCode:
+          type: string
+          minLength: 1
+          maxLength: 20
+          example: T06-01
+        feeTypeCode:
+          $ref: '#/components/schemas/UtilityFeeTypeCode'
+        amount:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+          exclusiveMinimum: true
+          example: 425000.00
+        usageQuantity:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+          nullable: true
+          example: 152.50
+        providerNoticeCode:
+          type: string
+          maxLength: 100
+          nullable: true
+          example: EVN-202612-T0601
+
+    UtilityBillBatchRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - year
+        - month
+        - dueDate
+        - items
+      properties:
+        year:
+          type: integer
+          minimum: 2000
+          maximum: 2100
+        month:
+          type: integer
+          minimum: 1
+          maximum: 12
+        dueDate:
+          type: string
+          format: date
+        items:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            $ref: '#/components/schemas/UtilityBillItemRequest'
+
+    UtilityBillSingleRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - year
+        - month
+        - dueDate
+        - apartmentCode
+        - feeTypeCode
+        - amount
+      properties:
+        year:
+          type: integer
+          minimum: 2000
+          maximum: 2100
+        month:
+          type: integer
+          minimum: 1
+          maximum: 12
+        dueDate:
+          type: string
+          format: date
+        apartmentCode:
+          type: string
+          minLength: 1
+          maxLength: 20
+        feeTypeCode:
+          $ref: '#/components/schemas/UtilityFeeTypeCode'
+        amount:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+          exclusiveMinimum: true
+        usageQuantity:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+          nullable: true
+        providerNoticeCode:
+          type: string
+          maxLength: 100
+          nullable: true
+
+    UtilityPreviewRowResponse:
+      type: object
+      required:
+        - rowNumber
+        - apartmentCode
+        - feeTypeCode
+        - amount
+        - valid
+        - errors
+      properties:
+        rowNumber:
+          type: integer
+          minimum: 1
+        apartmentCode:
+          type: string
+          maxLength: 20
+        feeTypeCode:
+          $ref: '#/components/schemas/UtilityFeeTypeCode'
+        amount:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+        valid:
+          type: boolean
+        errors:
+          type: array
+          items:
+            type: string
+
+    UtilityBatchPreviewResponse:
+      type: object
+      required:
+        - validCount
+        - invalidCount
+        - allValid
+        - rows
+      properties:
+        validCount:
+          type: integer
+          minimum: 0
+        invalidCount:
+          type: integer
+          minimum: 0
+        allValid:
+          type: boolean
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/UtilityPreviewRowResponse'
+
+    # ===== Group A: Invoice & Payment Schemas =====
+    CreateInvoiceRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - householdId
+        - billIds
+        - dueDate
+      properties:
+        householdId:
+          type: integer
+          format: int64
+          minimum: 1
+        billIds:
+          type: array
+          minItems: 1
+          items:
+            type: integer
+            format: int64
+            minimum: 1
+        dueDate:
+          type: string
+          format: date
+
+    InvoiceItemResponse:
+      type: object
+      required:
+        - id
+        - billId
+        - feeTypeCode
+        - amount
+        - active
+      properties:
+        id:
+          type: integer
+          format: int64
+        billId:
+          type: integer
+          format: int64
+        feeTypeCode:
+          $ref: '#/components/schemas/FeeTypeCode'
+        amount:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+          exclusiveMinimum: true
+        unitPrice:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+          exclusiveMinimum: true
+          nullable: true
+        area:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+          exclusiveMinimum: true
+          nullable: true
+        vehicleCount:
+          type: integer
+          minimum: 0
+          nullable: true
+        active:
+          type: boolean
+
+    InvoiceSummaryResponse:
+      type: object
+      required:
+        - id
+        - householdId
+        - apartmentId
+        - number
+        - totalAmount
+        - status
+        - dueDate
+        - apartmentCode
+        - headName
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        householdId:
+          type: integer
+          format: int64
+        apartmentId:
+          type: integer
+          format: int64
+        number:
+          type: string
+          maxLength: 40
+        totalAmount:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+          exclusiveMinimum: true
+        status:
+          $ref: '#/components/schemas/InvoiceStatus'
+        dueDate:
+          type: string
+          format: date
+        apartmentCode:
+          type: string
+          maxLength: 20
+        headName:
+          type: string
+          maxLength: 150
+        paymentReferenceCode:
+          type: string
+          maxLength: 32
+          nullable: true
+          example: RF2026120001AB
+        qrCodeUrl:
+          type: string
+          maxLength: 1000
+          nullable: true
+          example: null
+        cancelReason:
+          type: string
+          maxLength: 500
+          nullable: true
+        cancelledAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    InvoiceDetailResponse:
+      type: object
+      required:
+        - id
+        - householdId
+        - apartmentId
+        - number
+        - totalAmount
+        - status
+        - dueDate
+        - apartmentCode
+        - headName
+        - items
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        householdId:
+          type: integer
+          format: int64
+        apartmentId:
+          type: integer
+          format: int64
+        number:
+          type: string
+          maxLength: 40
+        totalAmount:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+          exclusiveMinimum: true
+        status:
+          $ref: '#/components/schemas/InvoiceStatus'
+        dueDate:
+          type: string
+          format: date
+        apartmentCode:
+          type: string
+          maxLength: 20
+        headName:
+          type: string
+          maxLength: 150
+        paymentReferenceCode:
+          type: string
+          maxLength: 32
+          nullable: true
+        qrCodeUrl:
+          type: string
+          maxLength: 1000
+          nullable: true
+        cancelReason:
+          type: string
+          maxLength: 500
+          nullable: true
+        cancelledAt:
+          type: string
+          format: date-time
+          nullable: true
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvoiceItemResponse'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    DirectPaymentRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - method
+        - payerName
+      properties:
+        method:
+          $ref: '#/components/schemas/PaymentMethod'
+        payerName:
+          type: string
+          minLength: 1
+          maxLength: 150
+        paidAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Nếu bỏ trống thì server lấy thời điểm hiện tại theo Clock
+        note:
+          type: string
+          maxLength: 500
+          nullable: true
+
+    PaymentResponse:
+      type: object
+      required:
+        - id
+        - amount
+        - method
+        - payerName
+        - paidAt
+        - createdAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        invoiceId:
+          type: integer
+          format: int64
+          nullable: true
+        billId:
+          type: integer
+          format: int64
+          nullable: true
+        residentContributionId:
+          type: integer
+          format: int64
+          nullable: true
+        collectedByUserId:
+          type: integer
+          format: int64
+          nullable: true
+        collectedByUsername:
+          type: string
+          nullable: true
+          maxLength: 50
+        amount:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+          exclusiveMinimum: true
+        method:
+          $ref: '#/components/schemas/PaymentMethod'
+        payerName:
+          type: string
+          maxLength: 150
+        paidAt:
+          type: string
+          format: date-time
+        note:
+          type: string
+          nullable: true
+          maxLength: 500
+        createdAt:
+          type: string
+          format: date-time
+
+    # ===== Group A: Contribution & Statistics Schemas =====
+    CreateContributionTypeRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        description:
+          type: string
+          maxLength: 1000
+          nullable: true
+        active:
+          type: boolean
+          default: true
+
+    UpdateContributionTypeRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - active
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        description:
+          type: string
+          maxLength: 1000
+          nullable: true
+        active:
+          type: boolean
+
+    ContributionTypeResponse:
+      type: object
+      required:
+        - id
+        - name
+        - active
+        - deleted
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+          maxLength: 150
+        description:
+          type: string
+          nullable: true
+          maxLength: 1000
+        active:
+          type: boolean
+        deleted:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    CreateContributionRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - contributionTypeId
+        - title
+        - startDate
+        - endDate
+      properties:
+        contributionTypeId:
+          type: integer
+          format: int64
+          minimum: 1
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        targetAmount:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+          exclusiveMinimum: true
+          nullable: true
+
+    UpdateContributionRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+        - startDate
+        - endDate
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        targetAmount:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+          exclusiveMinimum: true
+          nullable: true
+
+    ContributionResponse:
+      type: object
+      required:
+        - id
+        - contributionTypeId
+        - contributionTypeName
+        - title
+        - startDate
+        - endDate
+        - currentAmount
+        - status
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        contributionTypeId:
+          type: integer
+          format: int64
+        contributionTypeName:
+          type: string
+          maxLength: 150
+        title:
+          type: string
+          maxLength: 200
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        targetAmount:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+          exclusiveMinimum: true
+          nullable: true
+        currentAmount:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+        status:
+          $ref: '#/components/schemas/ContributionStatus'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    RecordContributionRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - householdId
+        - amount
+        - payerName
+        - method
+      properties:
+        householdId:
+          type: integer
+          format: int64
+          minimum: 1
+        residentId:
+          type: integer
+          format: int64
+          minimum: 1
+          nullable: true
+        amount:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+          exclusiveMinimum: true
+          example: 500000.00
+        payerName:
+          type: string
+          minLength: 1
+          maxLength: 150
+        method:
+          $ref: '#/components/schemas/PaymentMethod'
+        paidAt:
+          type: string
+          format: date-time
+          nullable: true
+        note:
+          type: string
+          maxLength: 500
+          nullable: true
+        idempotencyKey:
+          type: string
+          maxLength: 64
+          nullable: true
+          description: Khóa chống gửi trùng từ client; nếu trùng key với cùng payload sẽ trả bản ghi đã tạo
+
+    SetContributionPaidRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - method
+      properties:
+        method:
+          $ref: '#/components/schemas/PaymentMethod'
+        payerName:
+          type: string
+          maxLength: 150
+          nullable: true
+        paidAt:
+          type: string
+          format: date-time
+          nullable: true
+        note:
+          type: string
+          maxLength: 500
+          nullable: true
+
+    ResidentContributionResponse:
+      type: object
+      required:
+        - id
+        - contributionId
+        - contributionTitle
+        - householdId
+        - apartmentCode
+        - amount
+        - payerName
+        - status
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        contributionId:
+          type: integer
+          format: int64
+        contributionTitle:
+          type: string
+          maxLength: 200
+        householdId:
+          type: integer
+          format: int64
+        householdCode:
+          type: string
+          maxLength: 30
+        apartmentCode:
+          type: string
+          maxLength: 20
+        residentId:
+          type: integer
+          format: int64
+          nullable: true
+        amount:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+          exclusiveMinimum: true
+        payerName:
+          type: string
+          maxLength: 150
+        status:
+          $ref: '#/components/schemas/ResidentContributionStatus'
+        paymentReferenceCode:
+          type: string
+          maxLength: 32
+          nullable: true
+        qrCodeUrl:
+          type: string
+          maxLength: 1000
+          nullable: true
+        idempotencyKey:
+          type: string
+          maxLength: 64
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    FeeStatisticsRowResponse:
+      type: object
+      required:
+        - apartmentId
+        - apartmentCode
+        - householdId
+        - feeTypeCode
+        - receivableAmount
+        - collectedAmount
+        - remainingAmount
+        - overdueAmount
+      properties:
+        apartmentId:
+          type: integer
+          format: int64
+        apartmentCode:
+          type: string
+          maxLength: 20
+        householdId:
+          type: integer
+          format: int64
+        householdCode:
+          type: string
+          maxLength: 30
+        feeTypeCode:
+          $ref: '#/components/schemas/FeeTypeCode'
+        receivableAmount:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+        collectedAmount:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+        remainingAmount:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+        overdueAmount:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+
+    ContributionStatisticsRowResponse:
+      type: object
+      required:
+        - contributionId
+        - contributionTitle
+        - contributionTypeName
+        - status
+        - currentAmount
+        - contributionCount
+        - participatingHouseholdCount
+      properties:
+        contributionId:
+          type: integer
+          format: int64
+        contributionTitle:
+          type: string
+          maxLength: 200
+        contributionTypeName:
+          type: string
+          maxLength: 150
+        status:
+          $ref: '#/components/schemas/ContributionStatus'
+        targetAmount:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+          exclusiveMinimum: true
+          nullable: true
+        currentAmount:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+        progressRate:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+          nullable: true
+        contributionCount:
+          type: integer
+          format: int64
+          minimum: 0
+        participatingHouseholdCount:
+          type: integer
+          format: int64
+          minimum: 0
+
+    FeeStatisticsResponse:
+      type: object
+      required:
+        - filterMode
+        - totalReceivable
+        - totalCollected
+        - totalRemaining
+        - totalOverdue
+        - rows
+      properties:
+        filterMode:
+          $ref: '#/components/schemas/StatisticsFilterMode'
+        totalReceivable:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+        totalCollected:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+        totalRemaining:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+        totalOverdue:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+        collectionRate:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+          nullable: true
+        rows:
+          $ref: '#/components/schemas/PageFeeStatisticsRowData'
+
+    ContributionStatisticsResponse:
+      type: object
+      required:
+        - totalCollected
+        - totalContributions
+        - participatingHouseholdCount
+        - rows
+      properties:
+        totalCollected:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+        totalContributions:
+          type: integer
+          format: int64
+          minimum: 0
+        participatingHouseholdCount:
+          type: integer
+          format: int64
+          minimum: 0
+        rows:
+          $ref: '#/components/schemas/PageContributionStatisticsRowData'
+
+    DashboardOverviewResponse:
+      type: object
+      required:
+        - totalApartments
+        - occupiedApartments
+        - vacantApartments
+        - notHandedOverApartments
+        - activeHouseholds
+        - activeResidents
+        - activeVehicles
+        - periodReceivable
+        - periodCollected
+        - periodRemaining
+        - periodOverdue
+        - activeCampaignCount
+        - totalContributionCollected
+      properties:
+        totalApartments:
+          type: integer
+          format: int64
+          minimum: 0
+        occupiedApartments:
+          type: integer
+          format: int64
+          minimum: 0
+        vacantApartments:
+          type: integer
+          format: int64
+          minimum: 0
+        notHandedOverApartments:
+          type: integer
+          format: int64
+          minimum: 0
+        activeHouseholds:
+          type: integer
+          format: int64
+          minimum: 0
+        activeResidents:
+          type: integer
+          format: int64
+          minimum: 0
+        activeVehicles:
+          type: integer
+          format: int64
+          minimum: 0
+        periodReceivable:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+        periodCollected:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+        periodRemaining:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+        periodOverdue:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+        activeCampaignCount:
+          type: integer
+          format: int64
+          minimum: 0
+        totalContributionCollected:
+          type: number
+          multipleOf: 0.01
+          minimum: 0
+
+    # ===== Page Data & ApiResponse Envelopes =====
+    PageUserAdminData:
+      type: object
+      required: [items, page, size, totalItems, totalPages]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserAdminResponse'
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1, maximum: 100 }
+        totalItems: { type: integer, format: int64, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+
+    PageAuditLogData:
+      type: object
+      required: [items, page, size, totalItems, totalPages]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditLogResponse'
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1, maximum: 100 }
+        totalItems: { type: integer, format: int64, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+
+    PageApartmentData:
+      type: object
+      required: [items, page, size, totalItems, totalPages]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApartmentResponse'
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1, maximum: 100 }
+        totalItems: { type: integer, format: int64, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+
+    PageHouseholdData:
+      type: object
+      required: [items, page, size, totalItems, totalPages]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/HouseholdResponse'
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1, maximum: 100 }
+        totalItems: { type: integer, format: int64, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+
+    PageResidentData:
+      type: object
+      required: [items, page, size, totalItems, totalPages]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResidentResponse'
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1, maximum: 100 }
+        totalItems: { type: integer, format: int64, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+
+    PageResidencyChangeData:
+      type: object
+      required: [items, page, size, totalItems, totalPages]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResidencyChangeResponse'
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1, maximum: 100 }
+        totalItems: { type: integer, format: int64, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+
+    PageTemporaryResidenceData:
+      type: object
+      required: [items, page, size, totalItems, totalPages]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemporaryResidenceResponse'
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1, maximum: 100 }
+        totalItems: { type: integer, format: int64, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+
+    PageTemporaryAbsenceData:
+      type: object
+      required: [items, page, size, totalItems, totalPages]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemporaryAbsenceResponse'
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1, maximum: 100 }
+        totalItems: { type: integer, format: int64, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+
+    PageVehicleData:
+      type: object
+      required: [items, page, size, totalItems, totalPages]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/VehicleResponse'
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1, maximum: 100 }
+        totalItems: { type: integer, format: int64, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+
+    PageFeeRateData:
+      type: object
+      required: [items, page, size, totalItems, totalPages]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/FeeRateResponse'
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1, maximum: 100 }
+        totalItems: { type: integer, format: int64, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+
+    PageCollectionPeriodData:
+      type: object
+      required: [items, page, size, totalItems, totalPages]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CollectionPeriodResponse'
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1, maximum: 100 }
+        totalItems: { type: integer, format: int64, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+
+    PageBillData:
+      type: object
+      required: [items, page, size, totalItems, totalPages]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/BillResponse'
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1, maximum: 100 }
+        totalItems: { type: integer, format: int64, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+
+    PageInvoiceSummaryData:
+      type: object
+      required: [items, page, size, totalItems, totalPages]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvoiceSummaryResponse'
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1, maximum: 100 }
+        totalItems: { type: integer, format: int64, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+
+    PagePaymentData:
+      type: object
+      required: [items, page, size, totalItems, totalPages]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentResponse'
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1, maximum: 100 }
+        totalItems: { type: integer, format: int64, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+
+    PageContributionTypeData:
+      type: object
+      required: [items, page, size, totalItems, totalPages]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContributionTypeResponse'
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1, maximum: 100 }
+        totalItems: { type: integer, format: int64, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+
+    PageContributionData:
+      type: object
+      required: [items, page, size, totalItems, totalPages]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContributionResponse'
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1, maximum: 100 }
+        totalItems: { type: integer, format: int64, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+
+    PageResidentContributionData:
+      type: object
+      required: [items, page, size, totalItems, totalPages]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResidentContributionResponse'
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1, maximum: 100 }
+        totalItems: { type: integer, format: int64, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+
+    PageFeeStatisticsRowData:
+      type: object
+      required: [items, page, size, totalItems, totalPages]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/FeeStatisticsRowResponse'
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1, maximum: 100 }
+        totalItems: { type: integer, format: int64, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+
+    PageContributionStatisticsRowData:
+      type: object
+      required: [items, page, size, totalItems, totalPages]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContributionStatisticsRowResponse'
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1, maximum: 100 }
+        totalItems: { type: integer, format: int64, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+
+    ApiRegisterResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/RegisterResponse'
+
+    ApiLoginResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/LoginResponse'
+
+    ApiUserProfileResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/UserProfileResponse'
+
+    ApiUserAdminResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/UserAdminResponse'
+
+    ApiPageUserAdminResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/PageUserAdminData'
+
+    ApiPageAuditLogResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/PageAuditLogData'
+
+    ApiFloorListResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/FloorResponse'
+
+    ApiApartmentResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/ApartmentResponse'
+
+    ApiPageApartmentResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/PageApartmentData'
+
+    ApiHouseholdResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/HouseholdResponse'
+
+    ApiHouseholdDetailResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/HouseholdDetailResponse'
+
+    ApiPageHouseholdResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/PageHouseholdData'
+
+    ApiResidentResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/ResidentResponse'
+
+    ApiPageResidentResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/PageResidentData'
+
+    ApiResidencyChangeResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/ResidencyChangeResponse'
+
+    ApiPageResidencyChangeResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/PageResidencyChangeData'
+
+    ApiTemporaryResidenceResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/TemporaryResidenceResponse'
+
+    ApiPageTemporaryResidenceResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/PageTemporaryResidenceData'
+
+    ApiTemporaryAbsenceResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/TemporaryAbsenceResponse'
+
+    ApiPageTemporaryAbsenceResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/PageTemporaryAbsenceData'
+
+    ApiVehicleResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/VehicleResponse'
+
+    ApiPageVehicleResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/PageVehicleData'
+
+    ApiFeeTypeListResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/FeeTypeResponse'
+
+    ApiFeeRateResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/FeeRateResponse'
+
+    ApiPageFeeRateResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/PageFeeRateData'
+
+    ApiPageCollectionPeriodResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/PageCollectionPeriodData'
+
+    ApiBillingGenerationResultResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/BillingGenerationResultResponse'
+
+    ApiBillResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/BillResponse'
+
+    ApiBillListResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/BillResponse'
+
+    ApiPageBillResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/PageBillData'
+
+    ApiUtilityBatchPreviewResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/UtilityBatchPreviewResponse'
+
+    ApiInvoiceDetailResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/InvoiceDetailResponse'
+
+    ApiPageInvoiceSummaryResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/PageInvoiceSummaryData'
+
+    ApiPaymentResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/PaymentResponse'
+
+    ApiPagePaymentResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/PagePaymentData'
+
+    ApiContributionTypeResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/ContributionTypeResponse'
+
+    ApiPageContributionTypeResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/PageContributionTypeData'
+
+    ApiContributionResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/ContributionResponse'
+
+    ApiPageContributionResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/PageContributionData'
+
+    ApiResidentContributionResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/ResidentContributionResponse'
+
+    ApiPageResidentContributionResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/PageResidentContributionData'
+
+    ApiFeeStatisticsResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/FeeStatisticsResponse'
+
+    ApiContributionStatisticsResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/ContributionStatisticsResponse'
+
+    ApiDashboardOverviewResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/DashboardOverviewResponse'
+
+paths:
+  # =========================================================================
+  # GROUP B: Auth, Profile, Admin Users, Audit, Apartments, Households, Residents, Vehicles
+  # =========================================================================
+  /api/auth/register:
+    post:
+      tags: [Auth]
+      operationId: registerUser
+      summary: Đăng ký tài khoản cư dân mới
+      description: |
+        Vai trò cho phép: Public (ẩn danh). Giới hạn tần suất theo IP (mặc định 5 request/giờ → `429`).
+        DTO whitelist không nhận `role`/`status`; Service gán cứng `USER` + `PENDING`, băm BCrypt mật khẩu.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Đăng ký thành công, tài khoản ở trạng thái PENDING chờ Admin duyệt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiRegisterResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '429':
+          $ref: '#/components/responses/RateLimited429'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      operationId: login
+      summary: Đăng nhập bằng tài khoản ACTIVE để nhận JWT
+      description: |
+        Vai trò cho phép: Public (ẩn danh). Áp dụng giới hạn IP qua `RateLimitFilter` và giới hạn 5 lần sai/15 phút theo cặp `(username, ip)` qua `LoginAttemptService` (`429`).
+        Chỉ tài khoản `status = ACTIVE` mới được đăng nhập.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Đăng nhập thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiLoginResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '429':
+          $ref: '#/components/responses/RateLimited429'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/me:
+    get:
+      tags: [Profile]
+      operationId: getMyProfile
+      summary: Xem hồ sơ tài khoản hiện tại
+      description: Vai trò cho phép `USER`, `ADMIN`. Danh tính lấy từ `SecurityContextHolder` (`AuthPrincipal`).
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Hồ sơ người dùng hiện tại
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiUserProfileResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+    put:
+      tags: [Profile]
+      operationId: updateMyProfile
+      summary: Cập nhật thông tin liên hệ của tài khoản hiện tại
+      description: Vai trò cho phép `USER`, `ADMIN`. Không cho phép thay đổi `role`, `status`, `username` hay `residentId`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProfileRequest'
+      responses:
+        '200':
+          description: Cập nhật hồ sơ thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiUserProfileResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/me/password:
+    put:
+      tags: [Profile]
+      operationId: changeMyPassword
+      summary: Đổi mật khẩu và vô hiệu hóa mọi JWT cũ
+      description: Vai trò cho phép `USER`, `ADMIN`. Kiểm tra `oldPassword`, cập nhật BCrypt `newPassword` và tăng `tokenVersion` trong cùng transaction.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+      responses:
+        '200':
+          description: Đổi mật khẩu thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiEmptyResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/users:
+    get:
+      tags: [Admin Users]
+      operationId: listUsers
+      summary: Danh sách tài khoản có phân trang và lọc
+      description: Chỉ `ADMIN`. Tìm kiếm theo trạng thái, vai trò hoặc từ khóa username/họ tên/email.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+        - $ref: '#/components/parameters/SortParam'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/UserStatus'
+        - name: role
+          in: query
+          schema:
+            $ref: '#/components/schemas/UserRole'
+        - name: keyword
+          in: query
+          schema:
+            type: string
+            maxLength: 150
+      responses:
+        '200':
+          description: Danh sách tài khoản
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiPageUserAdminResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/users/{id}:
+    get:
+      tags: [Admin Users]
+      operationId: getUserById
+      summary: Xem chi tiết tài khoản
+      description: Chỉ `ADMIN`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200':
+          description: Chi tiết tài khoản
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiUserAdminResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/users/admins:
+    post:
+      tags: [Admin Users]
+      operationId: createAdminUser
+      summary: Tạo mới tài khoản ADMIN
+      description: Chỉ `ADMIN` (2 lớp bảo vệ). DTO không nhận `role`/`status`; Service gán cứng `ADMIN` + `ACTIVE` và ghi `AuditLog`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAdminRequest'
+      responses:
+        '201':
+          description: Tạo tài khoản ADMIN thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiUserAdminResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/users/{id}/approve:
+    put:
+      tags: [Admin Users]
+      operationId: approveUser
+      summary: Duyệt tài khoản PENDING và liên kết nhân khẩu (tùy chọn)
+      description: Chỉ `ADMIN`. Chuyển trạng thái `PENDING` → `ACTIVE`; nếu truyền `residentId` thì kiểm tra một nhân khẩu tối đa một tài khoản; ghi `AuditLog`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApproveUserRequest'
+      responses:
+        '200':
+          description: Duyệt tài khoản thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiUserAdminResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/users/{id}/reject:
+    put:
+      tags: [Admin Users]
+      operationId: rejectUser
+      summary: Từ chối tài khoản PENDING
+      description: Chỉ `ADMIN`. Chuyển `PENDING` → `REJECTED` và ghi `AuditLog`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OptionalReasonRequest'
+      responses:
+        '200':
+          description: Từ chối tài khoản thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiUserAdminResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/users/{id}/link-resident:
+    put:
+      tags: [Admin Users]
+      operationId: linkUserToResident
+      summary: Liên kết tài khoản với một nhân khẩu
+      description: Chỉ `ADMIN`. Một nhân khẩu tối đa một tài khoản (`uk_users_resident`); ghi `AuditLog`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LinkResidentRequest'
+      responses:
+        '200':
+          description: Liên kết thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiUserAdminResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/users/{id}/lock:
+    put:
+      tags: [Admin Users]
+      operationId: lockUser
+      summary: Khóa tài khoản và vô hiệu hóa JWT hiện hành
+      description: |
+        Chỉ `ADMIN`. Khóa dòng các `ADMIN` `ACTIVE` theo ID tăng dần: cấm tự khóa chính mình hoặc khóa `ADMIN` hoạt động cuối cùng.
+        Tăng `tokenVersion` trong cùng transaction và ghi `AuditLog`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OptionalReasonRequest'
+      responses:
+        '200':
+          description: Khóa tài khoản thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiUserAdminResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/users/{id}/unlock:
+    put:
+      tags: [Admin Users]
+      operationId: unlockUser
+      summary: Mở khóa tài khoản LOCKED về ACTIVE
+      description: Chỉ `ADMIN`. Chuyển `LOCKED` → `ACTIVE`; token trước khi khóa vẫn vô hiệu do `tokenVersion` đã tăng; ghi `AuditLog`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200':
+          description: Mở khóa thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiUserAdminResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/audit-logs:
+    get:
+      tags: [Audit Logs]
+      operationId: listAuditLogs
+      summary: Tra cứu nhật ký thao tác quản trị
+      description: Chỉ `ADMIN`. Lọc đa tiêu chí theo người thực hiện, hành động, đối tượng và khoảng thời gian.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+        - $ref: '#/components/parameters/SortParam'
+        - name: actorUserId
+          in: query
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: action
+          in: query
+          schema:
+            type: string
+            maxLength: 60
+        - name: entityType
+          in: query
+          schema:
+            type: string
+            maxLength: 60
+        - name: entityId
+          in: query
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: fromDate
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: toDate
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Danh sách AuditLog
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiPageAuditLogResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/floors:
+    get:
+      tags: [Apartments]
+      operationId: listFloors
+      summary: Danh sách 30 tầng của tòa nhà
+      description: Chỉ `ADMIN`. Trả danh sách tầng sắp xếp tăng dần theo số tầng (1..30).
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Danh sách tầng
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiFloorListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/apartments:
+    get:
+      tags: [Apartments]
+      operationId: listApartments
+      summary: Tra cứu danh sách căn hộ
+      description: Chỉ `ADMIN`. Lọc theo tầng, loại căn, trạng thái, mã căn.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+        - $ref: '#/components/parameters/SortParam'
+        - name: floorNumber
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 30
+        - name: type
+          in: query
+          schema:
+            $ref: '#/components/schemas/ApartmentType'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/ApartmentStatus'
+        - name: keyword
+          in: query
+          schema:
+            type: string
+            maxLength: 50
+        - name: includeDeleted
+          in: query
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Danh sách căn hộ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiPageApartmentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+    post:
+      tags: [Apartments]
+      operationId: createApartment
+      summary: Tạo mới căn hộ
+      description: Chỉ `ADMIN`. Kiểm tra loại căn khớp loại tầng và `area > 0`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateApartmentRequest'
+      responses:
+        '201':
+          description: Tạo căn hộ thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiApartmentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/apartments/{id}:
+    get:
+      tags: [Apartments]
+      operationId: getApartmentById
+      summary: Xem chi tiết căn hộ
+      description: Chỉ `ADMIN`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200':
+          description: Chi tiết căn hộ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiApartmentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+    put:
+      tags: [Apartments]
+      operationId: updateApartment
+      summary: Cập nhật diện tích, loại hoặc trạng thái căn hộ
+      description: Chỉ `ADMIN`. Đổi diện tích không làm thay đổi snapshot `Bill`/`Invoice` cũ; ghi `AuditLog`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateApartmentRequest'
+      responses:
+        '200':
+          description: Cập nhật căn hộ thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiApartmentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+    delete:
+      tags: [Apartments]
+      operationId: softDeleteApartment
+      summary: Xóa mềm căn hộ
+      description: Chỉ `ADMIN`. Đặt `deleted = true`, không xóa cứng nếu đã có hộ/lịch sử giao dịch; chặn nếu đang có hộ `ACTIVE`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200':
+          description: Xóa mềm căn hộ thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiEmptyResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/apartments/{id}/restore:
+    put:
+      tags: [Apartments]
+      operationId: restoreApartment
+      summary: Khôi phục căn hộ đã xóa mềm
+      description: Chỉ `ADMIN`. Đặt `deleted = false` để dùng lại mã căn đã giữ chỗ.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200':
+          description: Khôi phục thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiApartmentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/households:
+    get:
+      tags: [Households]
+      operationId: listHouseholds
+      summary: Danh sách hộ gia đình
+      description: Chỉ `ADMIN`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+        - $ref: '#/components/parameters/SortParam'
+        - name: apartmentId
+          in: query
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/HouseholdStatus'
+        - name: keyword
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        '200':
+          description: Danh sách hộ gia đình
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiPageHouseholdResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+    post:
+      tags: [Households]
+      operationId: createHousehold
+      summary: Tạo hộ gia đình kèm nhân khẩu chủ hộ ban đầu
+      description: |
+        Chỉ `ADMIN`. Khóa `Apartment`, tạo `Household` (một căn tối đa một hộ `ACTIVE`), tạo nhân khẩu đầu tiên và gán chủ hộ trong 1 transaction.
+        Cập nhật căn hộ sang `OCCUPIED` và ghi `AuditLog`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateHouseholdRequest'
+      responses:
+        '201':
+          description: Tạo hộ gia đình thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiHouseholdDetailResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/households/{id}:
+    get:
+      tags: [Households]
+      operationId: getHouseholdById
+      summary: Xem chi tiết hộ gia đình và danh sách thành viên
+      description: Chỉ `ADMIN`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200':
+          description: Chi tiết hộ gia đình
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiHouseholdDetailResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+    put:
+      tags: [Households]
+      operationId: updateHousehold
+      summary: Cập nhật thông tin cơ bản của hộ gia đình
+      description: Chỉ `ADMIN`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateHouseholdRequest'
+      responses:
+        '200':
+          description: Cập nhật hộ thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiHouseholdResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/households/{id}/head:
+    put:
+      tags: [Households]
+      operationId: changeHouseholdHead
+      summary: Đổi chủ hộ cho hộ gia đình
+      description: Chỉ `ADMIN`. Khóa `Household` → `Resident`; kiểm tra chủ hộ mới phải là nhân khẩu `ACTIVE` thuộc chính hộ đó; ghi `ResidencyChange` (`HEAD_CHANGE`) và `AuditLog`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangeHouseholdHeadRequest'
+      responses:
+        '200':
+          description: Đổi chủ hộ thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiHouseholdDetailResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/households/{id}/end:
+    put:
+      tags: [Households]
+      operationId: endHousehold
+      summary: Kết thúc hộ gia đình
+      description: Chỉ `ADMIN`. Khóa `Apartment` → `Household`, chuyển `ENDED`, gán `endDate >= startDate`, cập nhật căn về `VACANT`, ghi `AuditLog`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EndHouseholdRequest'
+      responses:
+        '200':
+          description: Kết thúc hộ thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiHouseholdDetailResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/residents:
+    get:
+      tags: [Residents]
+      operationId: listResidents
+      summary: Tra cứu nhân khẩu đa tiêu chí
+      description: Chỉ `ADMIN`. Phục vụ quản lý và cung cấp số liệu cho cơ quan chức năng.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+        - $ref: '#/components/parameters/SortParam'
+        - name: keyword
+          in: query
+          schema:
+            type: string
+            maxLength: 150
+        - name: identityNumber
+          in: query
+          schema:
+            type: string
+            maxLength: 30
+        - name: householdId
+          in: query
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: apartmentCode
+          in: query
+          schema:
+            type: string
+            maxLength: 20
+        - name: residenceType
+          in: query
+          schema:
+            $ref: '#/components/schemas/ResidenceType'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/ResidentStatus'
+      responses:
+        '200':
+          description: Danh sách nhân khẩu
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiPageResidentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+    post:
+      tags: [Residents]
+      operationId: createResident
+      summary: Thêm nhân khẩu vào hộ gia đình
+      description: Chỉ `ADMIN`. Tạo nhân khẩu và ghi lịch sử `MOVE_IN`/`BIRTH`. Không tự chuyển căn sang trạng thái thuê và không tự sinh phí thuê.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateResidentRequest'
+      responses:
+        '201':
+          description: Tạo nhân khẩu thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResidentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/residents/{id}:
+    get:
+      tags: [Residents]
+      operationId: getResidentById
+      summary: Xem chi tiết nhân khẩu
+      description: Chỉ `ADMIN`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200':
+          description: Chi tiết nhân khẩu
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResidentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+    put:
+      tags: [Residents]
+      operationId: updateResident
+      summary: Cập nhật thông tin nhân khẩu
+      description: Chỉ `ADMIN`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateResidentRequest'
+      responses:
+        '200':
+          description: Cập nhật thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResidentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+    delete:
+      tags: [Residents]
+      operationId: softDeleteResident
+      summary: Xóa mềm nhân khẩu
+      description: Chỉ `ADMIN`. Chặn nếu nhân khẩu đang là chủ hộ của hộ `ACTIVE`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200':
+          description: Xóa mềm nhân khẩu thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiEmptyResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/residency-changes:
+    get:
+      tags: [Residency Changes]
+      operationId: listResidencyChanges
+      summary: Tra cứu lịch sử biến đổi nhân khẩu
+      description: Chỉ `ADMIN`. Lịch sử chỉ thêm mới, không cho phép sửa/xóa.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+        - $ref: '#/components/parameters/SortParam'
+        - name: residentId
+          in: query
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: householdId
+          in: query
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: apartmentId
+          in: query
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: type
+          in: query
+          schema:
+            $ref: '#/components/schemas/ResidencyChangeType'
+        - name: fromDate
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: toDate
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Danh sách biến đổi nhân khẩu
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiPageResidencyChangeResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+    post:
+      tags: [Residency Changes]
+      operationId: recordResidencyChange
+      summary: Ghi nhận biến đổi nhân khẩu (chuyển đi, chuyển hộ, mất, sinh, đính chính...)
+      description: |
+        Chỉ `ADMIN`. Khóa `Resident` (và hộ liên quan nếu chuyển hộ), cập nhật trạng thái/hộ hiện tại của `Resident` và thêm bản ghi `ResidencyChange` trong cùng 1 transaction, ghi `AuditLog`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordResidencyChangeRequest'
+      responses:
+        '201':
+          description: Ghi nhận biến đổi nhân khẩu thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResidencyChangeResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/temporary-residences:
+    get:
+      tags: [Temporary Stays]
+      operationId: listTemporaryResidences
+      summary: Tra cứu danh sách tạm trú
+      description: Chỉ `ADMIN`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+        - $ref: '#/components/parameters/SortParam'
+        - name: residentId
+          in: query
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: householdId
+          in: query
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: apartmentId
+          in: query
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/TemporaryStayStatus'
+        - name: fromDate
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: toDate
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: keyword
+          in: query
+          schema:
+            type: string
+            maxLength: 150
+      responses:
+        '200':
+          description: Danh sách tạm trú
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiPageTemporaryResidenceResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+    post:
+      tags: [Temporary Stays]
+      operationId: createTemporaryResidence
+      summary: Đăng ký tạm trú
+      description: |
+        Chỉ `ADMIN`. Tạo hoặc dùng lại `Resident` (`residenceType = TEMPORARY`), khóa `Resident` kiểm tra không chồng khoảng thời gian (`fromDate..toDate`), tạo `TemporaryResidence` trong 1 transaction.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTemporaryResidenceRequest'
+      responses:
+        '201':
+          description: Đăng ký tạm trú thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiTemporaryResidenceResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/temporary-residences/{id}/end:
+    put:
+      tags: [Temporary Stays]
+      operationId: endTemporaryResidence
+      summary: Kết thúc đợt tạm trú
+      description: Chỉ `ADMIN`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200':
+          description: Kết thúc tạm trú thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiTemporaryResidenceResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/temporary-residences/{id}/cancel:
+    put:
+      tags: [Temporary Stays]
+      operationId: cancelTemporaryResidence
+      summary: Hủy đăng ký tạm trú
+      description: Chỉ `ADMIN`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200':
+          description: Hủy tạm trú thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiTemporaryResidenceResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/temporary-residences/{id}/convert-permanent:
+    post:
+      tags: [Temporary Stays]
+      operationId: convertTemporaryResidenceToPermanent
+      summary: Chuyển người tạm trú thành thường trú
+      description: Chỉ `ADMIN`. Chuyển `Resident.residenceType` → `PERMANENT`, kết thúc đợt tạm trú hiện hành và ghi `ResidencyChange` + `AuditLog` trong cùng 1 transaction.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConvertPermanentRequest'
+      responses:
+        '200':
+          description: Chuyển sang thường trú thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiTemporaryResidenceResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/temporary-absences:
+    get:
+      tags: [Temporary Stays]
+      operationId: listTemporaryAbsences
+      summary: Tra cứu danh sách tạm vắng
+      description: Chỉ `ADMIN`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+        - $ref: '#/components/parameters/SortParam'
+        - name: residentId
+          in: query
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: householdId
+          in: query
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: apartmentId
+          in: query
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/TemporaryStayStatus'
+        - name: fromDate
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: toDate
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: keyword
+          in: query
+          schema:
+            type: string
+            maxLength: 150
+      responses:
+        '200':
+          description: Danh sách tạm vắng
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiPageTemporaryAbsenceResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+    post:
+      tags: [Temporary Stays]
+      operationId: createTemporaryAbsence
+      summary: Đăng ký tạm vắng
+      description: Chỉ `ADMIN`. Chỉ áp dụng cho nhân khẩu thường trú (`PERMANENT`); khóa `Resident` kiểm tra không chồng khoảng thời gian; không tự thay đổi phí.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTemporaryAbsenceRequest'
+      responses:
+        '201':
+          description: Đăng ký tạm vắng thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiTemporaryAbsenceResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/temporary-absences/{id}/end:
+    put:
+      tags: [Temporary Stays]
+      operationId: endTemporaryAbsence
+      summary: Kết thúc đợt tạm vắng
+      description: Chỉ `ADMIN`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200':
+          description: Kết thúc tạm vắng thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiTemporaryAbsenceResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/temporary-absences/{id}/cancel:
+    put:
+      tags: [Temporary Stays]
+      operationId: cancelTemporaryAbsence
+      summary: Hủy đăng ký tạm vắng
+      description: Chỉ `ADMIN`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200':
+          description: Hủy tạm vắng thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiTemporaryAbsenceResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/vehicles:
+    get:
+      tags: [Vehicles]
+      operationId: listVehicles
+      summary: Tra cứu phương tiện
+      description: Chỉ `ADMIN`. Lọc theo hộ, mã căn, loại xe (`MOTORBIKE`, `CAR`), trạng thái hoặc biển số.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+        - $ref: '#/components/parameters/SortParam'
+        - name: householdId
+          in: query
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: apartmentCode
+          in: query
+          schema:
+            type: string
+            maxLength: 20
+        - name: type
+          in: query
+          schema:
+            $ref: '#/components/schemas/VehicleType'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/VehicleStatus'
+        - name: plate
+          in: query
+          schema:
+            type: string
+            maxLength: 20
+      responses:
+        '200':
+          description: Danh sách phương tiện
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiPageVehicleResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+    post:
+      tags: [Vehicles]
+      operationId: registerVehicle
+      summary: Đăng ký phương tiện mới cho hộ gia đình
+      description: |
+        Chỉ `ADMIN`. Chuẩn hóa biển số in hoa, bỏ khoảng trắng thừa; khóa `Household` đang `ACTIVE` và đảm bảo tối đa một đăng ký `ACTIVE` cho mỗi biển số (`409`).
+        Ghi `AuditLog`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateVehicleRequest'
+      responses:
+        '201':
+          description: Đăng ký phương tiện thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiVehicleResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/vehicles/{id}:
+    get:
+      tags: [Vehicles]
+      operationId: getVehicleById
+      summary: Xem chi tiết phương tiện
+      description: Chỉ `ADMIN`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200':
+          description: Chi tiết phương tiện
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiVehicleResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/vehicles/{id}/cancel:
+    put:
+      tags: [Vehicles]
+      operationId: cancelVehicle
+      summary: Hủy đăng ký phương tiện
+      description: Chỉ `ADMIN`. Khóa `Household`, đặt `status = CANCELLED` và `registeredTo >= registeredFrom`, giữ lịch sử để không sai snapshot kỳ cũ, ghi `AuditLog`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelVehicleRequest'
+      responses:
+        '200':
+          description: Hủy phương tiện thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiVehicleResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  # =========================================================================
+  # GROUP A: Fee Units, Billing, Utility Bills, Invoices, Payments, Contributions, Statistics
+  # =========================================================================
+  /api/fee-units/types:
+    get:
+      tags: [Fee Units]
+      operationId: listFeeTypes
+      summary: Danh sách 7 loại phí cố định trong hệ thống
+      description: Chỉ `ADMIN` (2 lớp bảo vệ `/api/fee-units/**` + `@PreAuthorize("hasRole('ADMIN')")`).
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Danh sách loại phí
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiFeeTypeListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/fee-units/rates:
+    get:
+      tags: [Fee Units]
+      operationId: listFeeRates
+      summary: Tra cứu lịch sử đơn giá theo loại phí và loại căn hộ
+      description: Chỉ `ADMIN`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+        - $ref: '#/components/parameters/SortParam'
+        - name: feeTypeCode
+          in: query
+          schema:
+            $ref: '#/components/schemas/FeeTypeCode'
+        - name: apartmentType
+          in: query
+          schema:
+            $ref: '#/components/schemas/ApartmentType'
+        - name: effectiveAt
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Lịch sử đơn giá
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiPageFeeRateResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+    post:
+      tags: [Fee Units]
+      operationId: createFeeRate
+      summary: Thêm mức đơn giá mới theo tháng hiệu lực
+      description: |
+        Chỉ `ADMIN`. Không sửa đơn giá đã dùng mà chỉ thêm bản ghi mới có `effectiveFrom` là ngày 01 của tháng.
+        Kiểm tra khoảng giá: `SERVICE` từ 2.500–16.500 đ/m², `MANAGEMENT` >= 7.000 đ/m²; cấm đổi giá `PARKING_MOTORBIKE`/`PARKING_CAR` hoặc gán giá riêng theo loại căn cho phí xe; ghi `AuditLog`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateFeeRateRequest'
+      responses:
+        '201':
+          description: Thêm đơn giá mới thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiFeeRateResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/collection-periods:
+    get:
+      tags: [Billing & Periods]
+      operationId: listCollectionPeriods
+      summary: Danh sách các kỳ thu phí định kỳ
+      description: Chỉ `ADMIN`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+        - $ref: '#/components/parameters/SortParam'
+        - name: year
+          in: query
+          schema:
+            type: integer
+            minimum: 2000
+            maximum: 2100
+        - name: month
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 12
+      responses:
+        '200':
+          description: Danh sách kỳ thu
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiPageCollectionPeriodResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/collection-periods/generate:
+    post:
+      tags: [Billing & Periods]
+      operationId: generateBillingPeriod
+      summary: Tạo đợt thu tháng MM/YYYY và sinh phí định kỳ
+      description: |
+        Chỉ `ADMIN`. Gọi chung `BillingGenerationService.generate(year, month, dueDate, actor)` với Scheduler ngày 1.
+        Lấy/khóa kỳ thu (retry tối đa 3 lần nếu đua tạo kỳ), chốt hộ và xe tại ngày 01 của kỳ, bỏ qua căn `NOT_HANDED_OVER`, không tạo `Bill` 0 đồng/xe = 0, lưu đầy đủ snapshot vào `Bill` và chỉ tạo các khoản còn thiếu.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GenerateBillingPeriodRequest'
+      responses:
+        '200':
+          description: Kết quả chạy sinh phí (`createdCount`, `skippedCount`, `errorCount`, `errors`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiBillingGenerationResultResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/bills:
+    get:
+      tags: [Billing & Periods]
+      operationId: listBills
+      summary: Tra cứu danh sách khoản thu (Bill) đa tiêu chí
+      description: Chỉ `ADMIN`. Lọc theo kỳ, loại phí, hộ, căn, trạng thái hoặc quá hạn (`UNPAID` và `dueDate < today`).
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+        - $ref: '#/components/parameters/SortParam'
+        - name: collectionPeriodId
+          in: query
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: year
+          in: query
+          schema:
+            type: integer
+            minimum: 2000
+            maximum: 2100
+        - name: month
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 12
+        - name: feeTypeCode
+          in: query
+          schema:
+            $ref: '#/components/schemas/FeeTypeCode'
+        - name: householdId
+          in: query
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: apartmentId
+          in: query
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: apartmentCode
+          in: query
+          schema:
+            type: string
+            maxLength: 20
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/BillStatus'
+        - name: overdueOnly
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Danh sách Bill
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiPageBillResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/bills/{id}:
+    get:
+      tags: [Billing & Periods]
+      operationId: getBillById
+      summary: Xem chi tiết khoản thu (Bill) cùng toàn bộ snapshot
+      description: Chỉ `ADMIN`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200':
+          description: Chi tiết Bill
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiBillResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/bills/{id}/cancel:
+    put:
+      tags: [Billing & Periods]
+      operationId: cancelBill
+      summary: Hủy khoản thu chưa thanh toán (bắt buộc có lý do)
+      description: |
+        Chỉ `ADMIN`. Khóa dòng `Bill` (và kiểm tra `InvoiceItem` active sau khi khóa): chỉ hủy khi `UNPAID` và không thuộc `Invoice` active (`409`).
+        Ghi `cancelReason`, `cancelledAt` và `AuditLog`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelReasonRequest'
+      responses:
+        '200':
+          description: Hủy Bill thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiBillResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/utility-bills/preview:
+    post:
+      tags: [Utility Bills]
+      operationId: previewUtilityBillBatch
+      summary: Xem trước và kiểm tra hợp lệ lô nhập tiện ích (chỉ đọc)
+      description: Chỉ `ADMIN` (`/api/utility-bills/**` + `@PreAuthorize`). Kiểm tra từng dòng (`amount > 0`, căn tồn tại, hộ hiệu lực, không trùng dòng trong lô hay `Bill` chưa hủy trong kỳ) và trả lỗi chi tiết từng dòng, không ghi DB.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UtilityBillBatchRequest'
+      responses:
+        '200':
+          description: Kết quả kiểm tra trước từng dòng
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiUtilityBatchPreviewResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/utility-bills/batch:
+    post:
+      tags: [Utility Bills]
+      operationId: createUtilityBillBatch
+      summary: Lưu toàn bộ lô khoản thu Điện, Nước, Internet trong 1 transaction
+      description: Chỉ `ADMIN`. Khóa `CollectionPeriod`; nếu bất kỳ dòng nào không hợp lệ (`amount <= 0`, trùng kỳ hoặc thiếu hộ hiệu lực) thì từ chối và rollback toàn bộ lô; ghi `AuditLog`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UtilityBillBatchRequest'
+      responses:
+        '201':
+          description: Lưu toàn bộ lô tiện ích thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiBillListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/utility-bills:
+    post:
+      tags: [Utility Bills]
+      operationId: createSingleUtilityBill
+      summary: Nhập lẻ một khoản thu Điện, Nước hoặc Internet
+      description: Chỉ `ADMIN`. Khóa `CollectionPeriod`, kiểm tra `amount > 0` và chống trùng trong kỳ.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UtilityBillSingleRequest'
+      responses:
+        '201':
+          description: Tạo khoản thu tiện ích thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiBillResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/invoices:
+    get:
+      tags: [Invoices]
+      operationId: listInvoices
+      summary: Tra cứu danh sách hóa đơn tổng (Invoice)
+      description: Chỉ `ADMIN`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+        - $ref: '#/components/parameters/SortParam'
+        - name: householdId
+          in: query
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: apartmentId
+          in: query
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: apartmentCode
+          in: query
+          schema:
+            type: string
+            maxLength: 20
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/InvoiceStatus'
+        - name: number
+          in: query
+          schema:
+            type: string
+            maxLength: 40
+        - name: paymentReferenceCode
+          in: query
+          schema:
+            type: string
+            maxLength: 32
+      responses:
+        '200':
+          description: Danh sách hóa đơn tổng
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiPageInvoiceSummaryResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+    post:
+      tags: [Invoices]
+      operationId: createInvoice
+      summary: Gom các Bill UNPAID cùng một hộ thành Invoice và cấp mã RF...
+      description: |
+        Chỉ `ADMIN`. Khóa các `Bill` theo thứ tự ID tăng dần (`Isolation.READ_COMMITTED`): mọi `Bill` phải cùng hộ, đang `UNPAID` và chưa nằm trong `Invoice` active (`409`).
+        Tính `totalAmount` từ tổng `Bill` con, lưu snapshot vào `Invoice`/`InvoiceItem`, sinh mã `RF...` qua `PaymentReferenceService` (để `qrCodeUrl = null` ở Phase 1), ghi `AuditLog`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateInvoiceRequest'
+      responses:
+        '201':
+          description: Tạo hóa đơn tổng thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiInvoiceDetailResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/invoices/{id}:
+    get:
+      tags: [Invoices]
+      operationId: getInvoiceById
+      summary: Xem chi tiết hóa đơn tổng và các dòng InvoiceItem
+      description: Chỉ `ADMIN`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200':
+          description: Chi tiết hóa đơn tổng
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiInvoiceDetailResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/invoices/{id}/cancel:
+    put:
+      tags: [Invoices]
+      operationId: cancelInvoice
+      summary: Hủy hóa đơn tổng chưa thanh toán
+      description: |
+        Chỉ `ADMIN`. Khóa `Invoice` → các `Bill` con theo ID tăng dần (`READ_COMMITTED`): chỉ hủy khi `Invoice` đang `UNPAID` (`409` nếu `PAID`/`CANCELLED`).
+        Đặt `invoice_items.active = false` để các `Bill` con có thể được gom lại, giữ nguyên dòng lịch sử, ghi `AuditLog`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelReasonRequest'
+      responses:
+        '200':
+          description: Hủy hóa đơn thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiInvoiceDetailResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/payments:
+    get:
+      tags: [Payments]
+      operationId: listPayments
+      summary: Tra cứu danh sách biên nhận thanh toán
+      description: Chỉ `ADMIN`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+        - $ref: '#/components/parameters/SortParam'
+        - name: method
+          in: query
+          schema:
+            $ref: '#/components/schemas/PaymentMethod'
+        - name: fromDate
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: toDate
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: apartmentCode
+          in: query
+          schema:
+            type: string
+            maxLength: 20
+        - name: householdId
+          in: query
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: keyword
+          in: query
+          schema:
+            type: string
+            maxLength: 150
+      responses:
+        '200':
+          description: Danh sách biên nhận thanh toán
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiPagePaymentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/payments/{id}:
+    get:
+      tags: [Payments]
+      operationId: getPaymentById
+      summary: Xem chi tiết biên nhận thanh toán
+      description: Chỉ `ADMIN`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200':
+          description: Chi tiết biên nhận thanh toán
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiPaymentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/invoices/{id}/mark-paid:
+    post:
+      tags: [Payments]
+      operationId: markInvoicePaid
+      summary: Thu phí trực tiếp theo hóa đơn tổng (Invoice)
+      description: |
+        Chỉ `ADMIN` (2 lớp bảo vệ). Trong `@Transactional(isolation = READ_COMMITTED)`: khóa `Invoice` → các `Bill` con theo ID tăng dần.
+        Từ chối `409` nếu đã `PAID` hoặc `CANCELLED`; server tự lấy `totalAmount` từ `Invoice`, tạo `Payment`, cập nhật `Invoice` và toàn bộ `Bill` con sang `PAID`, ghi `AuditLog`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DirectPaymentRequest'
+      responses:
+        '201':
+          description: Thu phí hóa đơn tổng thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiPaymentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/bills/{id}/mark-paid:
+    post:
+      tags: [Payments]
+      operationId: markBillPaid
+      summary: Thu phí trực tiếp cho khoản thu lẻ (Bill chưa nằm trong Invoice active)
+      description: |
+        Chỉ `ADMIN` (2 lớp bảo vệ). Khóa `Bill` (`READ_COMMITTED`), kiểm tra chưa thuộc `InvoiceItem` active (`409` nếu đã nằm trong hóa đơn tổng hoặc đã `PAID`/`CANCELLED`).
+        Server tự lấy `amount` từ `Bill`, tạo `Payment`, cập nhật `Bill` sang `PAID`, ghi `AuditLog`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DirectPaymentRequest'
+      responses:
+        '201':
+          description: Thu phí khoản thu lẻ thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiPaymentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/contribution-types:
+    get:
+      tags: [Contributions]
+      operationId: listContributionTypes
+      summary: Danh sách loại quỹ đóng góp tự nguyện
+      description: Chỉ `ADMIN`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+        - $ref: '#/components/parameters/SortParam'
+        - name: active
+          in: query
+          schema:
+            type: boolean
+        - name: keyword
+          in: query
+          schema:
+            type: string
+            maxLength: 150
+        - name: includeDeleted
+          in: query
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Danh sách loại quỹ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiPageContributionTypeResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+    post:
+      tags: [Contributions]
+      operationId: createContributionType
+      summary: Tạo loại quỹ đóng góp mới
+      description: Chỉ `ADMIN`. Tên loại quỹ là duy nhất (`409` nếu trùng).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateContributionTypeRequest'
+      responses:
+        '201':
+          description: Tạo loại quỹ thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiContributionTypeResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/contribution-types/{id}:
+    put:
+      tags: [Contributions]
+      operationId: updateContributionType
+      summary: Cập nhật loại quỹ đóng góp
+      description: Chỉ `ADMIN`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateContributionTypeRequest'
+      responses:
+        '200':
+          description: Cập nhật loại quỹ thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiContributionTypeResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+    delete:
+      tags: [Contributions]
+      operationId: softDeleteContributionType
+      summary: Xóa mềm loại quỹ đóng góp
+      description: Chỉ `ADMIN`. Đặt `deleted = true`, giữ tên đã dùng để tránh đè lịch sử.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200':
+          description: Xóa mềm loại quỹ thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiEmptyResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/contribution-types/{id}/restore:
+    put:
+      tags: [Contributions]
+      operationId: restoreContributionType
+      summary: Khôi phục loại quỹ đã xóa mềm
+      description: Chỉ `ADMIN`. Đặt `deleted = false`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200':
+          description: Khôi phục thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiContributionTypeResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/contributions:
+    get:
+      tags: [Contributions]
+      operationId: listContributions
+      summary: Danh sách đợt đóng góp tự nguyện
+      description: Chỉ `ADMIN`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+        - $ref: '#/components/parameters/SortParam'
+        - name: contributionTypeId
+          in: query
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/ContributionStatus'
+        - name: keyword
+          in: query
+          schema:
+            type: string
+            maxLength: 200
+      responses:
+        '200':
+          description: Danh sách đợt đóng góp
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiPageContributionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+    post:
+      tags: [Contributions]
+      operationId: createContribution
+      summary: Tạo đợt đóng góp tự nguyện mới
+      description: Chỉ `ADMIN`. Kiểm tra loại quỹ còn hoạt động, `endDate >= startDate`, `currentAmount = 0`, tuyệt đối không tạo `Bill`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateContributionRequest'
+      responses:
+        '201':
+          description: Tạo đợt đóng góp thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiContributionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/contributions/{id}:
+    get:
+      tags: [Contributions]
+      operationId: getContributionById
+      summary: Xem chi tiết đợt đóng góp
+      description: Chỉ `ADMIN`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200':
+          description: Chi tiết đợt đóng góp
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiContributionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+    put:
+      tags: [Contributions]
+      operationId: updateContribution
+      summary: Cập nhật thông tin đợt đóng góp đang ACTIVE
+      description: Chỉ `ADMIN`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateContributionRequest'
+      responses:
+        '200':
+          description: Cập nhật thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiContributionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/contributions/{id}/close:
+    put:
+      tags: [Contributions]
+      operationId: closeContribution
+      summary: Đóng đợt đóng góp
+      description: Chỉ `ADMIN`. Chuyển `ACTIVE` → `CLOSED`, không nhận ghi nhận mới, ghi `AuditLog`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200':
+          description: Đóng đợt đóng góp thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiContributionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/contributions/{id}/cancel:
+    put:
+      tags: [Contributions]
+      operationId: cancelContribution
+      summary: Hủy đợt đóng góp chưa phát sinh tiền thu
+      description: Chỉ `ADMIN`. Nếu `currentAmount > 0` (đã có tiền thu) thì từ chối hủy (`409` hoặc `400 BUSINESS_RULE`), chỉ cho phép đóng đợt; ghi `AuditLog`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OptionalReasonRequest'
+      responses:
+        '200':
+          description: Hủy đợt đóng góp thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiContributionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/contributions/{id}/records:
+    get:
+      tags: [Contributions]
+      operationId: listResidentContributions
+      summary: Danh sách lượt đóng góp của các hộ trong đợt
+      description: Chỉ `ADMIN`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+        - $ref: '#/components/parameters/SortParam'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/ResidentContributionStatus'
+        - name: householdId
+          in: query
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      responses:
+        '200':
+          description: Danh sách lượt đóng góp
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiPageResidentContributionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+    post:
+      tags: [Contributions]
+      operationId: recordResidentContribution
+      summary: Ghi nhận hộ gia đình đóng góp trực tiếp vào đợt
+      description: |
+        Chỉ `ADMIN`. Kiểm tra đợt đang `ACTIVE`, `amount > 0`, ngày nộp trong thời gian đợt (`startDate..endDate`); khóa `Contribution` (`Isolation.READ_COMMITTED`), tạo `ResidentContribution` + `Payment`, chuyển `PAID` và cộng `currentAmount` đúng một lần trong cùng transaction.
+        **Xử lý `idempotencyKey` trong body:** nếu client gửi trùng `idempotencyKey` kèm cùng payload (`contributionId`, `householdId`, `residentId`, `amount`, `payerName`, `method`) thì trả lại bản ghi đã tạo thay vì tạo trùng; nếu dùng lại `idempotencyKey` với payload khác (hoặc cho đợt khác) thì trả `409 CONFLICT`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordContributionRequest'
+      responses:
+        '201':
+          description: Ghi nhận đóng góp thành công (hoặc trả lại bản ghi đã tạo khi trùng idempotencyKey hợp lệ)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResidentContributionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/resident-contributions/{id}/set-paid:
+    post:
+      tags: [Contributions]
+      operationId: setResidentContributionPaid
+      summary: Xác nhận thanh toán cho khoản đóng góp PENDING
+      description: |
+        Chỉ `ADMIN`. Service tìm đợt bằng `residentContribution.getContribution().getId()` (tuyệt đối không nhầm với ID của `ResidentContribution`), khóa `Contribution` → `ResidentContribution` (`READ_COMMITTED`), chuyển `PENDING` → `PAID`, tạo `Payment` và cộng `currentAmount` đúng một lần trong cùng transaction.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetContributionPaidRequest'
+      responses:
+        '200':
+          description: Xác nhận đóng góp PAID thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResidentContributionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/statistics/fees:
+    get:
+      tags: [Statistics]
+      operationId: getFeeStatistics
+      summary: Thống kê tình hình thu phí theo kỳ hoặc khoảng ngày thanh toán
+      description: |
+        Chỉ `ADMIN`. Truy vấn chỉ đọc trên `Bill` (tuyệt đối không cộng thêm `Invoice`).
+        Hỗ trợ lọc theo kỳ (`year`/`month` → `BY_PERIOD`) hoặc khoảng ngày thu (`fromPaidDate`/`toPaidDate` → `BY_PAYMENT_DATE`).
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+        - $ref: '#/components/parameters/SortParam'
+        - name: year
+          in: query
+          schema:
+            type: integer
+            minimum: 2000
+            maximum: 2100
+        - name: month
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 12
+        - name: fromPaidDate
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: toPaidDate
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: feeTypeCode
+          in: query
+          schema:
+            $ref: '#/components/schemas/FeeTypeCode'
+        - name: floorNumber
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 30
+        - name: apartmentId
+          in: query
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: householdId
+          in: query
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/BillStatus'
+      responses:
+        '200':
+          description: Kết quả thống kê thu phí
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiFeeStatisticsResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/statistics/contributions:
+    get:
+      tags: [Statistics]
+      operationId: getContributionStatistics
+      summary: Thống kê các đợt đóng góp tự nguyện
+      description: Chỉ `ADMIN`. Chỉ tính các khoản `PAID` (gồm tổng thu, số lượt, số hộ tham gia không trùng, tiến độ mục tiêu); không có cột công nợ.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+        - $ref: '#/components/parameters/SortParam'
+        - name: contributionTypeId
+          in: query
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: contributionId
+          in: query
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: fromPaidDate
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: toPaidDate
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Kết quả thống kê đóng góp
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiContributionStatisticsResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/admin/statistics/dashboard:
+    get:
+      tags: [Statistics]
+      operationId: getAdminDashboardOverview
+      summary: Tổng quan số liệu vận hành và tài chính cho Trang Tổng quan Admin
+      description: Chỉ `ADMIN`. Truy vấn chỉ đọc tổng hợp tình trạng căn hộ, hộ gia đình, nhân khẩu, phương tiện, kỳ thu và đóng góp.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: year
+          in: query
+          schema:
+            type: integer
+            minimum: 2000
+            maximum: 2100
+        - name: month
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 12
+      responses:
+        '200':
+          description: Dữ liệu tổng quan Admin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiDashboardOverviewResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '500':
+          $ref: '#/components/responses/InternalError500'
