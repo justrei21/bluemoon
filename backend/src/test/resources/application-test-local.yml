@@ -1,0 +1,8 @@
+# Khi sửa V1__init_phase1.sql, cần reset schema bluemoon_test trước khi chạy lại profile test-local:
+#   DROP DATABASE IF EXISTS bluemoon_test;
+#   CREATE DATABASE bluemoon_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+spring:
+  datasource:
+    url: ${TEST_DB_URL:jdbc:mysql://localhost:3307/bluemoon_test?serverTimezone=UTC}
+    username: ${TEST_DB_USERNAME}
+    password: ${TEST_DB_PASSWORD}

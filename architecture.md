@@ -90,17 +90,17 @@ Không sửa migration đã merge vào `dev`; thay đổi schema luôn là file 
 **Nền tảng:** Java 21 (LTS), Maven qua Maven Wrapper, MySQL **8.4 LTS**, Node.js ≥ 22 LTS, npm, JavaScript (JSX).
 
 ### 2.1 Backend
-| Thư viện (artifact) | Nhánh mục tiêu / Quản lý phiên bản |
+| Thư viện (artifact) | Phiên bản chốt thực tế / Quản lý phiên bản |
 |---|---|
-| `spring-boot-starter-parent` | `3.5.x` (bản vá ổn định mới nhất nhánh 3.5; lưu ý OSS EOL 06/2026, phù hợp phạm vi đồ án) |
-| `spring-boot-starter-web`, `-security`, `-data-jpa`, `-validation` | Theo parent |
-| `flyway-core`, `flyway-mysql` | Theo parent |
-| `mysql-connector-j` | Theo parent |
-| `lombok` | Theo parent |
-| `com.github.ben-manes.caffeine:caffeine` (rate limit in-memory) | Theo parent |
-| `jjwt-api`, `jjwt-impl`, `jjwt-jackson` | Nhánh `0.12.x` (chốt bản chính xác ở GĐ 0) |
-| `springdoc-openapi-starter-webmvc-ui` | Nhánh `2.8.x` (tương thích Spring Boot 3.5; không dùng nhánh 3.x) |
-| *Test:* `spring-boot-starter-test`, `spring-security-test`, `spring-boot-testcontainers`, Testcontainers `junit-jupiter` và `mysql` | Theo parent |
+| `spring-boot-starter-parent` | `3.5.16` (nhánh 3.5; lưu ý OSS EOL 06/2026, phù hợp phạm vi đồ án) |
+| `spring-boot-starter-web`, `-security`, `-data-jpa`, `-validation` | Theo parent (`3.5.16`) |
+| `flyway-core`, `flyway-mysql` | Theo parent (`11.7.2`) |
+| `mysql-connector-j` | Theo parent (`9.7.0`) |
+| `lombok` | Theo parent (`1.18.46`) |
+| `com.github.ben-manes.caffeine:caffeine` (rate limit in-memory) | Theo parent (`3.2.4`) |
+| `jjwt-api`, `jjwt-impl`, `jjwt-jackson` | `0.12.7` |
+| `springdoc-openapi-starter-webmvc-ui` | `2.8.17` (tương thích Spring Boot 3.5; không dùng nhánh 3.x) |
+| *Test:* `spring-boot-starter-test`, `spring-security-test`, `spring-boot-testcontainers`, Testcontainers `junit-jupiter` và `mysql` | Theo parent (`spring-boot-starter-test` / `spring-boot-testcontainers` `3.5.16`, `spring-security-test` `6.5.11`, Testcontainers `1.21.4`) |
 
 "Theo parent" nghĩa là không ghi `<version>`. Lombok: không dùng `@Data`, `@ToString`, `@EqualsAndHashCode` trên Entity.
 
@@ -139,13 +139,13 @@ APP_CORS_ALLOWED_ORIGINS=
 
 | File | Nội dung |
 |---|---|
-| `application.yml` | Bí mật chỉ viết dạng `${TEN_BIEN}`, **không có `:mặc-định`**; `ddl-auto: validate`; `open-in-view: false`; Flyway bật; Springdoc **tắt**; không đặt profile mặc định là `dev`. Giá trị không bí mật có mặc định: thời hạn JWT, ngưỡng rate limit, `app.billing.due-day: 15`, `app.billing.startup-catchup-enabled: true` |
-| `application-dev.yml` | Bật `api-docs` và `swagger-ui`; cho phép đặt `app.billing.startup-catchup-enabled: false` khi cần demo nút tạo đợt thu thủ công; log phục vụ phát triển nhưng không log tham số SQL nhạy cảm; không chứa bí mật |
+| `application.yml` | Bí mật bắt buộc (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `APP_CORS_ALLOWED_ORIGINS`) chỉ viết dạng `${TEN_BIEN}`, **không có `:mặc-định`**; ngoại lệ duy nhất là 5 biến `BOOTSTRAP_ADMIN_{USERNAME,PASSWORD,FULL_NAME,EMAIL,PHONE}` dưới `app.bootstrap-admin.*` được phép dùng mặc định rỗng `${...:}` để không chặn khởi động khi DB đã có `ADMIN` (vẫn bị `SecretValidator.validateBootstrapAdmin` chặn khi rỗng hoặc còn `${`); `ddl-auto: validate`; `open-in-view: false`; `hibernate.jdbc.time_zone: UTC`; `jackson.deserialization.fail-on-unknown-properties: true`; Flyway bật; Springdoc **tắt**; không đặt profile mặc định là `dev`. Giá trị không bí mật có mặc định: thời hạn JWT, ngưỡng rate limit (`trusted-proxy-cidrs: []`), `app.billing.due-day: 15`, `app.billing.startup-catchup-enabled: true` |
+| `application-dev.yml` | Bật `api-docs` và `swagger-ui`; đặt `app.billing.startup-catchup-enabled: false` (tránh tự sinh hóa đơn bù khi dev bật/tắt server liên tục); log phục vụ phát triển (`vn.bluemoon: DEBUG`) nhưng không log tham số SQL nhạy cảm; không chứa bí mật |
 | `frontend/.env.example` | Chỉ `VITE_API_BASE_URL=`. Mọi biến `VITE_*` là công khai |
 
-- Properties bí mật dùng `@Validated` kèm kiểm tra lúc khởi động **từ chối giá trị rỗng hoặc còn chuỗi `${`**.
+- Properties không bí mật dùng `@Validated` (`AppProperties`); các bí mật khởi động (`DB_*`, `JWT_SECRET`, `APP_CORS_ALLOWED_ORIGINS`) được `StartupSecretCheck` + `SecretValidator` kiểm tra ngay lúc khởi động, **từ chối giá trị rỗng, còn chuỗi `${`, hoặc wildcard `*` trong CORS**.
 - `JWT_SECRET`: Base64 của ít nhất 32 byte ngẫu nhiên.
-- Biến `BOOTSTRAP_ADMIN_*` chỉ bắt buộc khi database chưa có `ADMIN`. Biến SePay, mail, Firebase chỉ thêm ở phase tương ứng.
+- Biến `BOOTSTRAP_ADMIN_*` không gắn `@NotBlank`/`@Email` trên `AppProperties` và chỉ bắt buộc khi DB chưa có `ADMIN` (được `SecretValidator.validateBootstrapAdmin` kiểm tra khi gọi `UserService.createBootstrapAdmin`). Biến SePay, mail, Firebase chỉ thêm ở phase tương ứng.
 - Spring Boot không tự đọc `.env`: người chạy nạp biến qua shell hoặc cấu hình run của IDE.
 
 ## 3. Thiết kế Database Phase 1 (MySQL 8)
