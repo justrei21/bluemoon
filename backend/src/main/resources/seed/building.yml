@@ -1,0 +1,206 @@
+seed:
+  building:
+    effective-from: 2026-12-01
+
+    floors:
+      - { number: 1, type: KIOT }
+      - { number: 2, type: PODIUM }
+      - { number: 3, type: PODIUM }
+      - { number: 4, type: PODIUM }
+      - { number: 5, type: PODIUM }
+      - { number: 6, type: RESIDENTIAL }
+      - { number: 7, type: RESIDENTIAL }
+      - { number: 8, type: RESIDENTIAL }
+      - { number: 9, type: RESIDENTIAL }
+      - { number: 10, type: RESIDENTIAL }
+      - { number: 11, type: RESIDENTIAL }
+      - { number: 12, type: RESIDENTIAL }
+      - { number: 13, type: RESIDENTIAL }
+      - { number: 14, type: RESIDENTIAL }
+      - { number: 15, type: RESIDENTIAL }
+      - { number: 16, type: RESIDENTIAL }
+      - { number: 17, type: RESIDENTIAL }
+      - { number: 18, type: RESIDENTIAL }
+      - { number: 19, type: RESIDENTIAL }
+      - { number: 20, type: RESIDENTIAL }
+      - { number: 21, type: RESIDENTIAL }
+      - { number: 22, type: RESIDENTIAL }
+      - { number: 23, type: RESIDENTIAL }
+      - { number: 24, type: RESIDENTIAL }
+      - { number: 25, type: RESIDENTIAL }
+      - { number: 26, type: RESIDENTIAL }
+      - { number: 27, type: RESIDENTIAL }
+      - { number: 28, type: RESIDENTIAL }
+      - { number: 29, type: RESIDENTIAL }
+      - { number: 30, type: PENTHOUSE }
+
+    apartments:
+      - { floor-number: 1, code: T01-01, area: 50.00, type: KIOT, status: VACANT }
+      - { floor-number: 1, code: T01-02, area: 50.00, type: KIOT, status: VACANT }
+      - { floor-number: 1, code: T01-03, area: 50.00, type: KIOT, status: VACANT }
+      - { floor-number: 1, code: T01-04, area: 50.00, type: KIOT, status: VACANT }
+      - { floor-number: 6, code: T06-01, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 6, code: T06-02, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 6, code: T06-03, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 6, code: T06-04, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 6, code: T06-05, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 6, code: T06-06, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 7, code: T07-01, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 7, code: T07-02, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 7, code: T07-03, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 7, code: T07-04, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 7, code: T07-05, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 7, code: T07-06, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 8, code: T08-01, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 8, code: T08-02, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 8, code: T08-03, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 8, code: T08-04, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 8, code: T08-05, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 8, code: T08-06, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 9, code: T09-01, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 9, code: T09-02, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 9, code: T09-03, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 9, code: T09-04, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 9, code: T09-05, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 9, code: T09-06, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 10, code: T10-01, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 10, code: T10-02, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 10, code: T10-03, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 10, code: T10-04, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 10, code: T10-05, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 10, code: T10-06, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 11, code: T11-01, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 11, code: T11-02, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 11, code: T11-03, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 11, code: T11-04, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 11, code: T11-05, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 11, code: T11-06, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 12, code: T12-01, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 12, code: T12-02, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 12, code: T12-03, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 12, code: T12-04, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 12, code: T12-05, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 12, code: T12-06, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 13, code: T13-01, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 13, code: T13-02, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 13, code: T13-03, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 13, code: T13-04, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 13, code: T13-05, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 13, code: T13-06, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 14, code: T14-01, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 14, code: T14-02, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 14, code: T14-03, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 14, code: T14-04, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 14, code: T14-05, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 14, code: T14-06, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 15, code: T15-01, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 15, code: T15-02, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 15, code: T15-03, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 15, code: T15-04, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 15, code: T15-05, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 15, code: T15-06, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 16, code: T16-01, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 16, code: T16-02, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 16, code: T16-03, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 16, code: T16-04, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 16, code: T16-05, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 16, code: T16-06, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 17, code: T17-01, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 17, code: T17-02, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 17, code: T17-03, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 17, code: T17-04, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 17, code: T17-05, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 17, code: T17-06, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 18, code: T18-01, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 18, code: T18-02, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 18, code: T18-03, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 18, code: T18-04, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 18, code: T18-05, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 18, code: T18-06, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 19, code: T19-01, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 19, code: T19-02, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 19, code: T19-03, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 19, code: T19-04, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 19, code: T19-05, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 19, code: T19-06, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 20, code: T20-01, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 20, code: T20-02, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 20, code: T20-03, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 20, code: T20-04, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 20, code: T20-05, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 20, code: T20-06, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 21, code: T21-01, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 21, code: T21-02, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 21, code: T21-03, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 21, code: T21-04, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 21, code: T21-05, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 21, code: T21-06, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 22, code: T22-01, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 22, code: T22-02, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 22, code: T22-03, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 22, code: T22-04, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 22, code: T22-05, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 22, code: T22-06, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 23, code: T23-01, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 23, code: T23-02, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 23, code: T23-03, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 23, code: T23-04, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 23, code: T23-05, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 23, code: T23-06, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 24, code: T24-01, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 24, code: T24-02, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 24, code: T24-03, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 24, code: T24-04, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 24, code: T24-05, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 24, code: T24-06, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 25, code: T25-01, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 25, code: T25-02, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 25, code: T25-03, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 25, code: T25-04, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 25, code: T25-05, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 25, code: T25-06, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 26, code: T26-01, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 26, code: T26-02, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 26, code: T26-03, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 26, code: T26-04, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 26, code: T26-05, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 26, code: T26-06, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 27, code: T27-01, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 27, code: T27-02, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 27, code: T27-03, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 27, code: T27-04, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 27, code: T27-05, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 27, code: T27-06, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 28, code: T28-01, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 28, code: T28-02, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 28, code: T28-03, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 28, code: T28-04, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 28, code: T28-05, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 28, code: T28-06, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 29, code: T29-01, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 29, code: T29-02, area: 65.00, type: STANDARD, status: VACANT }
+      - { floor-number: 29, code: T29-03, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 29, code: T29-04, area: 75.00, type: STANDARD, status: VACANT }
+      - { floor-number: 29, code: T29-05, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 29, code: T29-06, area: 90.00, type: STANDARD, status: VACANT }
+      - { floor-number: 30, code: T30-01, area: 150.00, type: PENTHOUSE, status: VACANT }
+      - { floor-number: 30, code: T30-02, area: 150.00, type: PENTHOUSE, status: VACANT }
+
+    fee-types:
+      - { code: SERVICE, name: "Phí dịch vụ" }
+      - { code: MANAGEMENT, name: "Phí quản lý" }
+      - { code: PARKING_MOTORBIKE, name: "Phí gửi xe máy" }
+      - { code: PARKING_CAR, name: "Phí gửi ô tô" }
+      - { code: ELECTRICITY, name: "Tiền điện" }
+      - { code: WATER, name: "Tiền nước" }
+      - { code: INTERNET, name: "Tiền internet" }
+
+    fee-rates:
+      - { fee-type-code: SERVICE, apartment-type: KIOT, unit-price: 10000.00 }
+      - { fee-type-code: SERVICE, apartment-type: STANDARD, unit-price: 10000.00 }
+      - { fee-type-code: SERVICE, apartment-type: PENTHOUSE, unit-price: 10000.00 }
+      - { fee-type-code: MANAGEMENT, apartment-type: KIOT, unit-price: 7000.00 }
+      - { fee-type-code: MANAGEMENT, apartment-type: STANDARD, unit-price: 7000.00 }
+      - { fee-type-code: MANAGEMENT, apartment-type: PENTHOUSE, unit-price: 7000.00 }
+      - { fee-type-code: PARKING_MOTORBIKE, unit-price: 70000.00 }
+      - { fee-type-code: PARKING_CAR, unit-price: 1200000.00 }
