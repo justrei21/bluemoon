@@ -1,0 +1,90 @@
+seed:
+  dev-fixtures:
+    not-handed-over-apartments:
+      - T06-02
+
+    households:
+      - code: HO-T0101
+        apartment-code: T01-01
+        start-date: 2026-11-01
+        residents:
+          - full-name: "Nguyễn Văn An"
+            date-of-birth: 1985-03-15
+            gender: MALE
+            identity-number: "001085010101"
+            phone: "0912010101"
+            relationship-to-head: "CHU_HO"
+            head: true
+          - full-name: "Trần Thị Bình"
+            date-of-birth: 1988-07-20
+            gender: FEMALE
+            identity-number: "001188010102"
+            phone: "0912010102"
+            relationship-to-head: "VO"
+            head: false
+        vehicles:
+          - { plate: "29A1-11111", type: MOTORBIKE, registered-from: 2026-11-01 }
+
+      - code: HO-T0601
+        apartment-code: T06-01
+        start-date: 2026-11-01
+        residents:
+          - full-name: "Lê Minh Châu"
+            date-of-birth: 1982-05-10
+            gender: MALE
+            identity-number: "001082060101"
+            phone: "0912060101"
+            relationship-to-head: "CHU_HO"
+            head: true
+          - full-name: "Phạm Thu Dung"
+            date-of-birth: 1984-09-22
+            gender: FEMALE
+            identity-number: "001184060102"
+            phone: "0912060102"
+            relationship-to-head: "VO"
+            head: false
+          - full-name: "Lê Gia Huy"
+            date-of-birth: 2012-11-05
+            gender: MALE
+            identity-number: "001212060103"
+            relationship-to-head: "CON"
+            head: false
+        vehicles:
+          - { plate: "29B1-06011", type: MOTORBIKE, registered-from: 2026-11-01 }
+          - { plate: "29B1-06012", type: MOTORBIKE, registered-from: 2026-11-01 }
+          - { plate: "30K-12345", type: CAR, registered-from: 2026-11-01 }
+
+      - code: HO-T3001
+        apartment-code: T30-01
+        start-date: 2026-11-01
+        residents:
+          - full-name: "Hoàng Quốc Khánh"
+            date-of-birth: 1978-01-25
+            gender: MALE
+            identity-number: "001078300101"
+            phone: "0912300101"
+            relationship-to-head: "CHU_HO"
+            head: true
+          - full-name: "Vũ Mai Lan"
+            date-of-birth: 1980-12-12
+            gender: FEMALE
+            identity-number: "001180300102"
+            phone: "0912300102"
+            relationship-to-head: "VO"
+            head: false
+        vehicles:
+          - { plate: "30H-30001", type: CAR, registered-from: 2026-11-01 }
+          - { plate: "30H-30002", type: CAR, registered-from: 2026-11-01 }
+
+    users:
+      - username: cu_dan_test
+        full-name: "Lê Minh Châu"
+        email: cu_dan_test@bluemoon.local
+        phone: "0912060101"
+        status: ACTIVE
+        resident-identity-number: "001082060101"
+      - username: cu_dan_cho_duyet
+        full-name: "Đặng Văn Nam"
+        email: cu_dan_cho_duyet@bluemoon.local
+        phone: "0912999999"
+        status: PENDING
