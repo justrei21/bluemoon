@@ -9,6 +9,7 @@ import {
   WalletOutlined,
 } from '@ant-design/icons';
 import PlaceholderPage from '../components/PlaceholderPage.jsx';
+import FeeRatesPage from '../features/fee/pages/FeeRatesPage.jsx';
 
 export const financeMenuItems = [
   {
@@ -66,13 +67,7 @@ export const financeAdminRoutes = [
   },
   {
     path: 'fee-units',
-    element: (
-      <PlaceholderPage
-        title="Quản lý Đơn giá"
-        taskCode="A1-01"
-        description="Danh mục 7 loại phí và lịch sử đơn giá theo loại căn."
-      />
-    ),
+    element: <FeeRatesPage />,
   },
   {
     path: 'billing',
