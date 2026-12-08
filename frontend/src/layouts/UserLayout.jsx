@@ -5,15 +5,30 @@ import {
   UserOutlined,
 } from '@ant-design/icons';
 import { Button, Layout, Space, Tag, Typography } from 'antd';
+import { useEffect, useState } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
-import { clearAuthSession, getAuthSession } from '../utils/authStorage.js';
+import {
+  AUTH_UPDATED_EVENT,
+  clearAuthSession,
+  getAuthSession,
+} from '../utils/authStorage.js';
 
 const { Header, Content } = Layout;
 const { Title, Text } = Typography;
 
 export default function UserLayout() {
   const navigate = useNavigate();
-  const session = getAuthSession();
+  const [session, setSession] = useState(() => getAuthSession());
+
+  useEffect(() => {
+    const syncSession = () => setSession(getAuthSession());
+    syncSession();
+    window.addEventListener(AUTH_UPDATED_EVENT, syncSession);
+    return () => {
+      window.removeEventListener(AUTH_UPDATED_EVENT, syncSession);
+    };
+  }, []);
+
   const displayName =
     session?.user?.fullName || session?.user?.username || 'Tài khoản';
 
