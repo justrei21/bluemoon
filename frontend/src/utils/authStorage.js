@@ -1,6 +1,13 @@
 const ACCESS_TOKEN_KEY = 'bluemoon_access_token';
 const USER_PROFILE_KEY = 'bluemoon_user';
 const VALID_ROLES = ['ADMIN', 'USER'];
+export const AUTH_UPDATED_EVENT = 'bluemoon:auth-updated';
+
+function notifyAuthUpdated() {
+  if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
+    window.dispatchEvent(new CustomEvent(AUTH_UPDATED_EVENT));
+  }
+}
 
 export function getAccessToken() {
   try {
@@ -35,6 +42,7 @@ export function setAuthSession(accessToken, user = null) {
   } else {
     sessionStorage.removeItem(USER_PROFILE_KEY);
   }
+  notifyAuthUpdated();
 }
 
 export function clearAuthSession() {
@@ -44,6 +52,7 @@ export function clearAuthSession() {
   } catch {
     // Ignore storage cleanup errors in restricted browser contexts.
   }
+  notifyAuthUpdated();
 }
 
 export function parseJwtPayload(token) {

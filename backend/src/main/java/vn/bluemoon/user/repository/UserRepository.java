@@ -19,11 +19,35 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     boolean existsByUsername(String username);
 
+    boolean existsByUsernameIgnoreCase(String username);
+
     boolean existsByEmail(String email);
+
+    boolean existsByEmailIgnoreCase(String email);
+
+    boolean existsByEmailIgnoreCaseAndIdNot(String email, Long id);
 
     boolean existsByResidentId(Long residentId);
 
     boolean existsByRole(UserRole role);
+
+    @Query("""
+            SELECT u FROM User u
+            LEFT JOIN FETCH u.resident r
+            LEFT JOIN FETCH r.household h
+            LEFT JOIN FETCH h.apartment a
+            WHERE u.id = :id
+            """)
+    Optional<User> findWithResidentGraphById(@Param("id") Long id);
+
+    @Query("""
+            SELECT u FROM User u
+            LEFT JOIN FETCH u.resident r
+            LEFT JOIN FETCH r.household h
+            LEFT JOIN FETCH h.apartment a
+            WHERE LOWER(u.username) = LOWER(:username)
+            """)
+    Optional<User> findWithResidentGraphByUsername(@Param("username") String username);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT u FROM User u WHERE u.id = :id")

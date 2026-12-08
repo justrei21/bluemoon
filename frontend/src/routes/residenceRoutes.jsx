@@ -8,6 +8,10 @@ import {
   TeamOutlined,
 } from '@ant-design/icons';
 import PlaceholderPage from '../components/PlaceholderPage.jsx';
+import ChangePasswordPage from '../features/auth/pages/ChangePasswordPage.jsx';
+import LoginPage from '../features/auth/pages/LoginPage.jsx';
+import ProfilePage from '../features/auth/pages/ProfilePage.jsx';
+import RegisterPage from '../features/auth/pages/RegisterPage.jsx';
 
 export const residenceMenuItems = [
   {
@@ -50,46 +54,22 @@ export const residenceMenuItems = [
 export const authPublicRoutes = [
   {
     path: '/login',
-    element: (
-      <PlaceholderPage
-        title="Đăng nhập"
-        taskCode="B1-01"
-        description="Biểu mẫu đăng nhập tài khoản BlueMoon sẽ triển khai ở task B1-01."
-      />
-    ),
+    element: <LoginPage />,
   },
   {
     path: '/register',
-    element: (
-      <PlaceholderPage
-        title="Đăng ký tài khoản cư dân"
-        taskCode="B1-01"
-        description="Biểu mẫu đăng ký tài khoản chờ Ban quản trị duyệt."
-      />
-    ),
+    element: <RegisterPage />,
   },
 ];
 
 export const accountRoutes = [
   {
     path: '/profile',
-    element: (
-      <PlaceholderPage
-        title="Hồ sơ cá nhân"
-        taskCode="B1-01"
-        description="Xem và cập nhật thông tin liên hệ của tài khoản hiện tại."
-      />
-    ),
+    element: <ProfilePage />,
   },
   {
     path: '/change-password',
-    element: (
-      <PlaceholderPage
-        title="Đổi mật khẩu"
-        taskCode="B1-01"
-        description="Thay đổi mật khẩu và vô hiệu hóa phiên đăng nhập cũ."
-      />
-    ),
+    element: <ChangePasswordPage />,
   },
 ];
 
