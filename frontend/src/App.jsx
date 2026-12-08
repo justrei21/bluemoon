@@ -1,16 +1,31 @@
-import { ConfigProvider, Typography } from 'antd';
+import { ConfigProvider } from 'antd';
+import viVN from 'antd/locale/vi_VN';
+import { useEffect } from 'react';
+import { BrowserRouter, useNavigate } from 'react-router-dom';
+import { setUnauthorizedHandler } from './api/client.js';
+import AppRoutes from './routes/index.jsx';
 
-const { Title, Paragraph } = Typography;
+function AppShell() {
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      navigate('/login', { replace: true });
+    });
+    return () => {
+      setUnauthorizedHandler(null);
+    };
+  }, [navigate]);
+
+  return <AppRoutes />;
+}
 
 export default function App() {
   return (
-    <ConfigProvider>
-      <main style={{ maxWidth: 720, margin: '48px auto', padding: '0 16px' }}>
-        <Title level={2}>BlueMoon</Title>
-        <Paragraph>
-          Hệ thống quản lý thu phí và cư dân chung cư BlueMoon (Phase 1).
-        </Paragraph>
-      </main>
+    <ConfigProvider locale={viVN}>
+      <BrowserRouter>
+        <AppShell />
+      </BrowserRouter>
     </ConfigProvider>
   );
 }
