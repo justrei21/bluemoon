@@ -4,7 +4,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RestController;
 import vn.bluemoon.common.dto.ApiResponse;
 
@@ -29,21 +28,6 @@ class TestSecurityFixtureController {
     @PostMapping("/api/utility-bills/security-test/ping")
     @PreAuthorize("hasRole('ADMIN')")
     public ApiResponse<AuthPrincipal> utilityBillsPing(@AuthenticationPrincipal AuthPrincipal principal) {
-        return ApiResponse.ok(principal);
-    }
-
-    @GetMapping("/api/me")
-    public ApiResponse<AuthPrincipal> getMe(@AuthenticationPrincipal AuthPrincipal principal) {
-        return ApiResponse.ok(principal);
-    }
-
-    @PutMapping("/api/me")
-    public ApiResponse<AuthPrincipal> updateMe(@AuthenticationPrincipal AuthPrincipal principal) {
-        return ApiResponse.ok(principal);
-    }
-
-    @PutMapping("/api/me/password")
-    public ApiResponse<AuthPrincipal> updatePassword(@AuthenticationPrincipal AuthPrincipal principal) {
         return ApiResponse.ok(principal);
     }
 }
