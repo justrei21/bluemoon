@@ -1,6 +1,7 @@
 package vn.bluemoon.household.service;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -12,15 +13,19 @@ import vn.bluemoon.apartment.entity.Apartment;
 import vn.bluemoon.apartment.entity.ApartmentStatus;
 import vn.bluemoon.household.dto.HouseholdSummary;
 import vn.bluemoon.household.entity.Household;
+import vn.bluemoon.household.entity.HouseholdStatus;
 import vn.bluemoon.household.repository.HouseholdRepository;
 import vn.bluemoon.resident.entity.Resident;
 
 /**
- * Read-only query service for resolving households effective on a billing cutoff date.
+ * Read-only query service for resolving households effective on a billing cutoff date
+ * and active household projections per apartment.
  */
 @Service
 @Transactional(readOnly = true)
 public class HouseholdQueryService {
+
+    public record ActiveHouseholdRef(Long id, String code) {}
 
     private final HouseholdRepository householdRepository;
 
@@ -86,6 +91,28 @@ public class HouseholdQueryService {
         }
         return householdRepository.findByIdAndDeletedFalse(householdId)
                 .map(HouseholdQueryService::toSummary);
+    }
+
+    public boolean hasActiveHousehold(Long apartmentId) {
+        if (apartmentId == null) {
+            return false;
+        }
+        return householdRepository
+                .findByApartmentIdAndStatusAndDeletedFalse(apartmentId, HouseholdStatus.ACTIVE)
+                .isPresent();
+    }
+
+    public Map<Long, ActiveHouseholdRef> findActiveByApartmentIds(Collection<Long> apartmentIds) {
+        if (apartmentIds == null || apartmentIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, ActiveHouseholdRef> result = new LinkedHashMap<>();
+        for (Household household : householdRepository.findAllActiveByApartmentIdIn(apartmentIds)) {
+            result.put(
+                    household.getApartment().getId(),
+                    new ActiveHouseholdRef(household.getId(), household.getCode()));
+        }
+        return result;
     }
 
     private static boolean isEligibleApartment(Apartment apartment) {
