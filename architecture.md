@@ -105,18 +105,18 @@ Không sửa migration đã merge vào `dev`; thay đổi schema luôn là file 
 "Theo parent" nghĩa là không ghi `<version>`. Lombok: không dùng `@Data`, `@ToString`, `@EqualsAndHashCode` trên Entity.
 
 ### 2.2 Frontend
-Khi cài đặt xong ở Giai đoạn 0, ghi số phiên bản chính xác (bỏ tiền tố `^`) vào `package.json`, commit `package-lock.json`, CI dùng `npm ci`.
+Đã chốt số phiên bản chính xác (bỏ tiền tố `^`/`~`) trong `frontend/package.json`, commit `frontend/package-lock.json`, CI dùng `npm ci`. Tương thích cả Node.js `20.18+` và `22 LTS`.
 
-| Package | Vai trò & Nhánh mục tiêu |
-|---|---|
-| `react`, `react-dom` | Core UI (chọn nhánh ổn định tương thích hoàn toàn với `antd`, chốt ở GĐ 0) |
-| `vite`, `@vitejs/plugin-react` | Build tool & dev server |
-| `react-router-dom` | Định tuyến SPA |
-| `axios` | HTTP client dùng chung trong `src/api/client.js` |
-| `antd`, `@ant-design/icons` | Bộ UI duy nhất cho bảng, form, modal, layout |
-| `recharts` | Biểu đồ cơ bản cho thống kê và tổng quan |
-| `dayjs` | Xử lý ngày `YYYY-MM-DD` (đồng bộ với `antd`) |
-| *Dev:* `vitest`, `@testing-library/react`, `@testing-library/dom`, `jsdom`, `eslint`, `@eslint/js` | Kiểm thử và lint |
+| Package | Phiên bản chốt thực tế | Vai trò |
+|---|---|---|
+| `react`, `react-dom` | `18.3.1` | Core UI (tương thích nguyên bản với `antd@5` và `recharts@2`) |
+| `vite`, `@vitejs/plugin-react` | `6.4.6`, `4.7.0` | Build tool & dev server |
+| `react-router-dom` | `6.30.6` | Định tuyến SPA |
+| `axios` | `1.22.0` | HTTP client dùng chung trong `src/api/client.js` |
+| `antd`, `@ant-design/icons` | `5.29.3`, `5.6.1` | Bộ UI duy nhất cho bảng, form, modal, layout |
+| `recharts` | `2.15.4` | Biểu đồ cơ bản cho thống kê và tổng quan |
+| `dayjs` | `1.11.23` | Xử lý ngày `YYYY-MM-DD` (đồng bộ với `antd`) |
+| *Dev:* `vitest`, `@testing-library/react`, `@testing-library/dom`, `jsdom`, `eslint`, `@eslint/js` | `3.2.7`, `16.3.3`, `10.4.2`, `26.1.0`, `9.39.5`, `9.39.5` | Kiểm thử và lint |
 
 Không dùng Tailwind, Chakra, template dashboard, thư viện state toàn cục. Thêm package phải được duyệt và cập nhật bảng này.
 
