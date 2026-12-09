@@ -13,8 +13,10 @@ import {
   Input, Space, Table, Tag, Typography,
 } from 'antd';
 import { useNavigate, useParams } from 'react-router-dom';
-import { cancelInvoice, getInvoice } from '../../../api/invoiceApi';
-import { formatDate, formatDateTime, formatVND, STATUS_COLORS } from '../../../utils/format';
+import { cancelInvoice, getInvoice } from '../../../api/invoiceApi.js';
+import { formatCurrencyVnd, formatDate, formatDateTime } from '../../../utils/format.js';
+
+const STATUS_COLORS = { UNPAID: 'orange', PAID: 'green', CANCELLED: 'red' };
 
 const { Title } = Typography;
 
@@ -61,8 +63,8 @@ export default function InvoiceDetailPage() {
 
   const itemColumns = [
     { title: 'Loại phí', dataIndex: 'feeTypeCode' },
-    { title: 'Số tiền', dataIndex: 'amount', render: formatVND },
-    { title: 'Đơn giá', dataIndex: 'unitPrice', render: (v) => (v ? formatVND(v) : '—') },
+    { title: 'Số tiền', dataIndex: 'amount', render: formatCurrencyVnd },
+    { title: 'Đơn giá', dataIndex: 'unitPrice', render: (v) => (v ? formatCurrencyVnd(v) : '—') },
     { title: 'Diện tích', dataIndex: 'area', render: (v) => (v ? `${v} m²` : '—') },
     { title: 'Số xe', dataIndex: 'vehicleCount', render: (v) => v ?? '—' },
     {
@@ -94,7 +96,7 @@ export default function InvoiceDetailPage() {
                     <Button
                       type="primary"
                       onClick={() =>
-                        navigate('/admin/payment', { state: { invoiceId: invoice.id } })
+                        navigate('/admin/payments', { state: { invoiceId: invoice.id } })
                       }
                     >
                       Thu phí
@@ -115,7 +117,7 @@ export default function InvoiceDetailPage() {
               <Descriptions.Item label="Căn hộ">{invoice.apartmentCode}</Descriptions.Item>
               <Descriptions.Item label="Chủ hộ">{invoice.headName || '—'}</Descriptions.Item>
               <Descriptions.Item label="Tổng tiền">
-                <strong>{formatVND(invoice.totalAmount)}</strong>
+                <strong>{formatCurrencyVnd(invoice.totalAmount)}</strong>
               </Descriptions.Item>
               <Descriptions.Item label="Hạn nộp">{formatDate(invoice.dueDate)}</Descriptions.Item>
               <Descriptions.Item label="Mã tham chiếu RF">

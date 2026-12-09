@@ -13,8 +13,10 @@ import {
   Modal, Space, Table, Tag, Typography,
 } from 'antd';
 import { useNavigate } from 'react-router-dom';
-import { cancelInvoice, createInvoice, getInvoicesByHousehold, getUnpaidBills } from '../../../api/invoiceApi';
-import { formatDate, formatVND, STATUS_COLORS } from '../../../utils/format';
+import { cancelInvoice, createInvoice, getInvoicesByHousehold, getUnpaidBills } from '../../../api/invoiceApi.js';
+import { formatCurrencyVnd, formatDate } from '../../../utils/format.js';
+
+const STATUS_COLORS = { UNPAID: 'orange', PAID: 'green', CANCELLED: 'red' };
 
 const { Title, Text } = Typography;
 
@@ -81,7 +83,7 @@ export default function InvoiceListPage() {
   const billColumns = [
     { title: 'ID', dataIndex: 'id', width: 70 },
     { title: 'Loại phí', dataIndex: 'feeTypeCode' },
-    { title: 'Số tiền', dataIndex: 'amount', render: formatVND },
+    { title: 'Số tiền', dataIndex: 'amount', render: formatCurrencyVnd },
     { title: 'Hạn nộp', dataIndex: 'dueDate', render: formatDate },
     {
       title: 'Trạng thái',
@@ -92,7 +94,7 @@ export default function InvoiceListPage() {
 
   const invoiceColumns = [
     { title: 'Số HĐ', dataIndex: 'number' },
-    { title: 'Tổng tiền', dataIndex: 'totalAmount', render: formatVND },
+    { title: 'Tổng tiền', dataIndex: 'totalAmount', render: formatCurrencyVnd },
     { title: 'Hạn nộp', dataIndex: 'dueDate', render: formatDate },
     {
       title: 'Trạng thái',
@@ -103,7 +105,7 @@ export default function InvoiceListPage() {
       title: 'Hành động',
       render: (_, row) => (
         <Space>
-          <Button size="small" onClick={() => navigate(`/admin/billing/invoices/${row.id}`)}>
+          <Button size="small" onClick={() => navigate(`/admin/invoices/${row.id}`)}>
             Chi tiết
           </Button>
           {row.status === 'UNPAID' && (

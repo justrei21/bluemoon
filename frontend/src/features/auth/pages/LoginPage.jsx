@@ -1,48 +1,131 @@
-/**
- * LoginPage — Màn hình đăng nhập (B1-01 sẽ hoàn thiện).
- * Placeholder tối thiểu để router không bị lỗi.
- */
+import { LockOutlined, UserOutlined } from '@ant-design/icons';
+import { Alert, Button, Form, Input, Typography } from 'antd';
 import { useState } from 'react';
-import { Button, Card, Form, Input, message, Typography } from 'antd';
-import { useNavigate } from 'react-router-dom';
-import client, { setToken } from '../../../api/client';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { login } from '../../../api/authApi.js';
+import { getAuthSession, setAuthSession } from '../../../utils/authStorage.js';
+import {
+  applyFormFieldErrors,
+  getDefaultHomePath,
+  parseAuthApiError,
+  resolvePostLoginPath,
+} from '../utils/authError.js';
 
 const { Title } = Typography;
 
 export default function LoginPage() {
-  const navigate = useNavigate();
   const [form] = Form.useForm();
-  const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState(null);
 
-  async function handleSubmit(values) {
-    setLoading(true);
-    try {
-      const res = await client.post('/api/auth/login', values);
-      setToken(res.data.data.token);
-      navigate('/admin/billing/invoices');
-    } catch (e) {
-      message.error(e.response?.data?.error?.message || 'Đăng nhập thất bại');
-    } finally {
-      setLoading(false);
-    }
+  const existingSession = getAuthSession();
+  if (existingSession) {
+    return <Navigate to={getDefaultHomePath(existingSession.role)} replace />;
   }
 
+  const notice =
+    typeof location.state?.notice === 'string' && location.state.notice.trim()
+      ? location.state.notice
+      : null;
+
+  const handleFinish = async (values) => {
+    setErrorMessage(null);
+    setSubmitting(true);
+    try {
+      const data = await login({
+        username: values.username,
+        password: values.password,
+      });
+
+      const accessToken = data?.accessToken;
+      if (!accessToken) {
+        setErrorMessage('Phản hồi đăng nhập không hợp lệ. Vui lòng thử lại.');
+        return;
+      }
+
+      const user = data?.user ?? null;
+      setAuthSession(accessToken, user);
+      const role = user?.role || getAuthSession()?.role;
+      const targetPath = resolvePostLoginPath(location.state?.from, role);
+      navigate(targetPath, { replace: true });
+    } catch (error) {
+      const parsed = parseAuthApiError(error, 'login');
+      setErrorMessage(parsed.message);
+      applyFormFieldErrors(form, parsed.fieldErrors);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   return (
-    <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }}>
-      <Card style={{ width: 360 }}>
-        <Title level={3} style={{ textAlign: 'center' }}>BlueMoon</Title>
-        <Form form={form} onFinish={handleSubmit} layout="vertical">
-          <Form.Item name="username" label="Tên đăng nhập" rules={[{ required: true }]}>
-            <Input autoFocus />
-          </Form.Item>
-          <Form.Item name="password" label="Mật khẩu" rules={[{ required: true }]}>
-            <Input.Password />
-          </Form.Item>
-          <Button type="primary" htmlType="submit" block loading={loading}>
+    <div>
+      <Title level={4} style={{ textAlign: 'center', marginTop: 0, marginBottom: 16 }}>
+        Đăng nhập
+      </Title>
+
+      {notice ? (
+        <Alert
+          type="success"
+          showIcon
+          message={notice}
+          style={{ marginBottom: 16 }}
+        />
+      ) : null}
+
+      {errorMessage ? (
+        <Alert
+          type="error"
+          showIcon
+          message={errorMessage}
+          style={{ marginBottom: 16 }}
+        />
+      ) : null}
+
+      <Form
+        form={form}
+        layout="vertical"
+        onFinish={handleFinish}
+        requiredMark={false}
+        autoComplete="off"
+      >
+        <Form.Item
+          name="username"
+          label="Tên đăng nhập"
+          rules={[
+            { required: true, whitespace: true, message: 'Vui lòng nhập tên đăng nhập.' },
+            { max: 50, message: 'Tên đăng nhập tối đa 50 ký tự.' },
+          ]}
+        >
+          <Input
+            prefix={<UserOutlined />}
+            placeholder="Nhập tên đăng nhập"
+            autoComplete="username"
+          />
+        </Form.Item>
+
+        <Form.Item
+          name="password"
+          label="Mật khẩu"
+          rules={[
+            { required: true, whitespace: true, message: 'Vui lòng nhập mật khẩu.' },
+            { max: 100, message: 'Mật khẩu tối đa 100 ký tự.' },
+          ]}
+        >
+          <Input.Password
+            prefix={<LockOutlined />}
+            placeholder="Nhập mật khẩu"
+            autoComplete="current-password"
+          />
+        </Form.Item>
+
+        <Form.Item style={{ marginBottom: 0 }}>
+          <Button type="primary" htmlType="submit" loading={submitting} block>
             Đăng nhập
           </Button>
-        </Form>
-      </Card>
+        </Form.Item>
+      </Form>
     </div>
   );
 }

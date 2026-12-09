@@ -1,23 +1,132 @@
-/**
- * financeRoutes.jsx — Routes phần Tài chính (Nhóm A sở hữu).
- * Import vào routes/index.jsx, không conflict với residenceRoutes.jsx của Nhóm B.
- */
-import InvoiceDetailPage from '../features/billing/pages/InvoiceDetailPage';
-import InvoiceListPage from '../features/billing/pages/InvoiceListPage';
-import PaymentPage from '../features/payment/pages/PaymentPage';
+import {
+  AccountBookOutlined,
+  BarChartOutlined,
+  DashboardOutlined,
+  DollarOutlined,
+  FileTextOutlined,
+  HeartOutlined,
+  ThunderboltOutlined,
+  WalletOutlined,
+} from '@ant-design/icons';
+import PlaceholderPage from '../components/PlaceholderPage.jsx';
+import InvoiceDetailPage from '../features/billing/pages/InvoiceDetailPage.jsx';
+import InvoiceListPage from '../features/billing/pages/InvoiceListPage.jsx';
+import PaymentPage from '../features/payment/pages/PaymentPage.jsx';
 
-/** Dùng như children của AdminLayout route */
-export const financeRoutes = [
+export const financeMenuItems = [
   {
-    path: 'billing/invoices',
+    key: '/admin/dashboard',
+    icon: <DashboardOutlined />,
+    label: 'Tổng quan',
+  },
+  {
+    key: '/admin/fee-units',
+    icon: <DollarOutlined />,
+    label: 'Đơn giá',
+  },
+  {
+    key: '/admin/billing',
+    icon: <FileTextOutlined />,
+    label: 'Đợt thu & Khoản thu',
+  },
+  {
+    key: '/admin/utility-bills',
+    icon: <ThunderboltOutlined />,
+    label: 'Tiện ích theo lô',
+  },
+  {
+    key: '/admin/invoices',
+    icon: <AccountBookOutlined />,
+    label: 'Hóa đơn',
+  },
+  {
+    key: '/admin/payments',
+    icon: <WalletOutlined />,
+    label: 'Thu phí trực tiếp',
+  },
+  {
+    key: '/admin/contributions',
+    icon: <HeartOutlined />,
+    label: 'Quỹ & Đóng góp',
+  },
+  {
+    key: '/admin/statistics',
+    icon: <BarChartOutlined />,
+    label: 'Thống kê',
+  },
+];
+
+export const financeAdminRoutes = [
+  {
+    path: 'dashboard',
+    element: (
+      <PlaceholderPage
+        title="Tổng quan quản trị"
+        taskCode="A3-03"
+        description="Báo cáo nhanh tình trạng căn hộ, thu phí và đóng góp."
+      />
+    ),
+  },
+  {
+    path: 'fee-units',
+    element: (
+      <PlaceholderPage
+        title="Quản lý Đơn giá"
+        taskCode="A1-01"
+        description="Danh mục 7 loại phí và lịch sử đơn giá theo loại căn."
+      />
+    ),
+  },
+  {
+    path: 'billing',
+    element: (
+      <PlaceholderPage
+        title="Đợt thu tháng & Khoản thu"
+        taskCode="A1-02"
+        description="Sinh phí định kỳ ngày 1 hàng tháng và tra cứu Bill."
+      />
+    ),
+  },
+  {
+    path: 'utility-bills',
+    element: (
+      <PlaceholderPage
+        title="Nhập tiện ích theo lô"
+        taskCode="A1-03"
+        description="Nhập điện, nước, internet theo lô kèm xem trước lỗi."
+      />
+    ),
+  },
+  {
+    path: 'invoices',
     element: <InvoiceListPage />,
   },
   {
-    path: 'billing/invoices/:id',
+    path: 'invoices/:id',
     element: <InvoiceDetailPage />,
   },
   {
-    path: 'payment',
+    path: 'payments',
     element: <PaymentPage />,
+  },
+  {
+    path: 'contributions',
+    element: (
+      <PlaceholderPage
+        title="Quỹ & Đợt đóng góp tự nguyện"
+        taskCode="A3-01 / A3-02"
+        description="Quản lý loại quỹ, đợt thu và ghi nhận hộ đóng góp."
+      />
+    ),
+  },
+  {
+    path: 'statistics',
+    element: (
+      <PlaceholderPage
+        title="Thống kê thu phí & đóng góp"
+        taskCode="A3-03"
+        description="Thống kê phải thu, đã thu, còn nợ và quỹ tự nguyện."
+      />
+    ),
   },
 ];
