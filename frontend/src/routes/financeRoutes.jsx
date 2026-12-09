@@ -11,6 +11,7 @@ import {
 import PlaceholderPage from '../components/PlaceholderPage.jsx';
 import FeeRatesPage from '../features/fee/pages/FeeRatesPage.jsx';
 import BillingPage from '../features/billing/pages/BillingPage.jsx';
+import UtilityBatchPage from '../features/billing/pages/UtilityBatchPage.jsx';
 
 export const financeMenuItems = [
   {
@@ -76,13 +77,7 @@ export const financeAdminRoutes = [
   },
   {
     path: 'utility-bills',
-    element: (
-      <PlaceholderPage
-        title="Nhập tiện ích theo lô"
-        taskCode="A1-03"
-        description="Nhập điện, nước, internet theo lô kèm xem trước lỗi."
-      />
-    ),
+    element: <UtilityBatchPage />,
   },
   {
     path: 'invoices',
