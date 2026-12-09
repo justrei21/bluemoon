@@ -14,14 +14,14 @@ import {
   message, Modal, Radio, Space, Table, Tag, Typography,
 } from 'antd';
 import { useLocation } from 'react-router-dom';
-import { getInvoicesByHousehold, getUnpaidBills } from '../../../api/invoiceApi';
-import { markBillPaid, markInvoicePaid } from '../../../api/paymentApi';
-import { formatDate, formatDateTime, formatVND, PAYMENT_METHOD_LABELS, STATUS_COLORS } from '../../../utils/format';
+import { getInvoicesByHousehold, getUnpaidBills } from '../../../api/invoiceApi.js';
+import { markBillPaid, markInvoicePaid } from '../../../api/paymentApi.js';
+import { formatCurrencyVnd, formatDate, formatDateTime } from '../../../utils/format.js';
 
 const { Title, Text } = Typography;
-const METHODS = Object.entries(PAYMENT_METHOD_LABELS)
-  .filter(([k]) => k !== 'SEPAY')
-  .map(([value, label]) => ({ value, label }));
+const STATUS_COLORS = { UNPAID: 'orange', PAID: 'green', CANCELLED: 'red' };
+const PAYMENT_METHOD_LABELS = { CASH: 'Tiền mặt', BANK_TRANSFER: 'Chuyển khoản' };
+const METHODS = Object.entries(PAYMENT_METHOD_LABELS).map(([value, label]) => ({ value, label }));
 
 export default function PaymentPage() {
   const location = useLocation();
@@ -101,7 +101,7 @@ export default function PaymentPage() {
 
   const invoiceColumns = [
     { title: 'Số hóa đơn', dataIndex: 'number' },
-    { title: 'Tổng tiền', dataIndex: 'totalAmount', render: formatVND },
+    { title: 'Tổng tiền', dataIndex: 'totalAmount', render: formatCurrencyVnd },
     { title: 'Hạn nộp', dataIndex: 'dueDate', render: formatDate },
     {
       title: 'Chọn',
@@ -119,7 +119,7 @@ export default function PaymentPage() {
 
   const billColumns = [
     { title: 'Loại phí', dataIndex: 'feeTypeCode' },
-    { title: 'Số tiền', dataIndex: 'amount', render: formatVND },
+    { title: 'Số tiền', dataIndex: 'amount', render: formatCurrencyVnd },
     { title: 'Hạn nộp', dataIndex: 'dueDate', render: formatDate },
     {
       title: 'Chọn',
@@ -184,7 +184,7 @@ export default function PaymentPage() {
                   </Text>
                   <br />
                   <Text>Số tiền: </Text>
-                  <Text strong>{formatVND(targetAmount)}</Text>
+                  <Text strong>{formatCurrencyVnd(targetAmount)}</Text>
                 </>
               }
             />
@@ -254,7 +254,7 @@ export default function PaymentPage() {
               {PAYMENT_METHOD_LABELS[receipt.method] ?? receipt.method}
             </Descriptions.Item>
             <Descriptions.Item label="Số tiền">
-              <Text strong style={{ color: '#52c41a' }}>{formatVND(receipt.amount)}</Text>
+              <Text strong style={{ color: '#52c41a' }}>{formatCurrencyVnd(receipt.amount)}</Text>
             </Descriptions.Item>
             <Descriptions.Item label="Thời gian thu">
               {formatDateTime(receipt.paidAt)}
