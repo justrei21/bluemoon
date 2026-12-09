@@ -1,42 +1,48 @@
-/**
- * Tiện ích format tiền VND và ngày tháng.
- */
 import dayjs from 'dayjs';
 
-/** Format số tiền VND, e.g. 1.200.000 đ */
-export function formatVND(amount) {
-  if (amount == null) return '—';
-  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
+const EMPTY_PLACEHOLDER = '—';
+const vndFormatter = new Intl.NumberFormat('vi-VN');
+
+export function formatCurrencyVnd(value) {
+  if (value === null || value === undefined || value === '') {
+    return EMPTY_PLACEHOLDER;
+  }
+  const numeric = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(numeric)) {
+    return EMPTY_PLACEHOLDER;
+  }
+  return `${vndFormatter.format(numeric)} đ`;
 }
 
-/** Format ngày YYYY-MM-DD → DD/MM/YYYY */
-export function formatDate(dateStr) {
-  if (!dateStr) return '—';
-  return dayjs(dateStr).format('DD/MM/YYYY');
+export function formatDate(value) {
+  if (value === null || value === undefined || value === '') {
+    return EMPTY_PLACEHOLDER;
+  }
+  const parsed = dayjs(value);
+  return parsed.isValid() ? parsed.format('YYYY-MM-DD') : EMPTY_PLACEHOLDER;
 }
 
-/** Format ISO timestamp → DD/MM/YYYY HH:mm */
-export function formatDateTime(ts) {
-  if (!ts) return '—';
-  return dayjs(ts).format('DD/MM/YYYY HH:mm');
+export function formatDateTime(value) {
+  if (value === null || value === undefined || value === '') {
+    return EMPTY_PLACEHOLDER;
+  }
+  const parsed = dayjs(value);
+  return parsed.isValid() ? parsed.format('YYYY-MM-DD HH:mm') : EMPTY_PLACEHOLDER;
 }
 
-/** Kỳ thu: { year, month } → "MM/YYYY" */
-export function formatPeriod(year, month) {
-  if (!year || !month) return '—';
-  return `${String(month).padStart(2, '0')}/${year}`;
+export function formatPercent(numerator, denominator) {
+  if (
+    numerator === null ||
+    numerator === undefined ||
+    denominator === null ||
+    denominator === undefined
+  ) {
+    return EMPTY_PLACEHOLDER;
+  }
+  const num = Number(numerator);
+  const den = Number(denominator);
+  if (!Number.isFinite(num) || !Number.isFinite(den) || den <= 0) {
+    return EMPTY_PLACEHOLDER;
+  }
+  return `${((num / den) * 100).toFixed(1)}%`;
 }
-
-/** Map PaymentMethod enum → nhãn tiếng Việt */
-export const PAYMENT_METHOD_LABELS = {
-  CASH: 'Tiền mặt',
-  BANK_TRANSFER: 'Chuyển khoản',
-  SEPAY: 'SePay',
-};
-
-/** Map InvoiceStatus / BillStatus → màu Ant Design tag */
-export const STATUS_COLORS = {
-  UNPAID: 'orange',
-  PAID: 'green',
-  CANCELLED: 'red',
-};

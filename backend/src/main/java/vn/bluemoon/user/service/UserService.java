@@ -1,9 +1,12 @@
 package vn.bluemoon.user.service;
 
+import java.util.Objects;
 import java.util.Optional;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import vn.bluemoon.common.exception.ConflictException;
 import vn.bluemoon.config.AppProperties;
 import vn.bluemoon.config.SecretValidator;
 import vn.bluemoon.user.entity.User;
@@ -34,6 +37,25 @@ public class UserService {
     }
 
     /**
+     * Domain command for self-registration, keeping the user module decoupled from auth DTOs.
+     */
+    public record RegisterPendingUserCommand(
+            String username,
+            String rawPassword,
+            String fullName,
+            String email,
+            String phone) {
+
+        public RegisterPendingUserCommand {
+            Objects.requireNonNull(username, "username must not be null");
+            Objects.requireNonNull(rawPassword, "rawPassword must not be null");
+            Objects.requireNonNull(fullName, "fullName must not be null");
+            Objects.requireNonNull(email, "email must not be null");
+            Objects.requireNonNull(phone, "phone must not be null");
+        }
+    }
+
+    /**
      * Reads minimal authentication state by user ID without touching lazy associations.
      */
     @Transactional(readOnly = true)
@@ -47,6 +69,50 @@ public class UserService {
                         user.getRole(),
                         user.getStatus(),
                         user.getTokenVersion()));
+    }
+
+    /**
+     * Loads a user together with resident, household, and apartment graph for login responses.
+     */
+    @Transactional(readOnly = true)
+    public Optional<User> findWithResidentGraphByUsername(String username) {
+        if (username == null || username.isBlank()) {
+            return Optional.empty();
+        }
+        return userRepository.findWithResidentGraphByUsername(username.trim());
+    }
+
+    /**
+     * Registers a new resident account with hardcoded {@code USER} role and {@code PENDING} status.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public User registerPendingUser(RegisterPendingUserCommand command) {
+        Objects.requireNonNull(command, "command must not be null");
+
+        String normalizedUsername = command.username().trim();
+        String normalizedEmail = command.email().trim();
+        String normalizedFullName = command.fullName().trim();
+        String normalizedPhone = command.phone().trim();
+
+        if (userRepository.existsByUsernameIgnoreCase(normalizedUsername)) {
+            throw new ConflictException("Username already exists");
+        }
+        if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
+            throw new ConflictException("Email already exists");
+        }
+
+        User user = new User();
+        user.setUsername(normalizedUsername);
+        user.setPasswordHash(passwordEncoder.encode(command.rawPassword()));
+        user.setFullName(normalizedFullName);
+        user.setEmail(normalizedEmail);
+        user.setPhone(normalizedPhone);
+        user.setRole(UserRole.USER);
+        user.setStatus(UserStatus.PENDING);
+        user.setTokenVersion(0);
+        user.setResident(null);
+
+        return userRepository.saveAndFlush(user);
     }
 
     /**
