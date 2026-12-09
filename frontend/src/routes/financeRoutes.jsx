@@ -9,6 +9,9 @@ import {
   WalletOutlined,
 } from '@ant-design/icons';
 import PlaceholderPage from '../components/PlaceholderPage.jsx';
+import InvoiceDetailPage from '../features/billing/pages/InvoiceDetailPage.jsx';
+import InvoiceListPage from '../features/billing/pages/InvoiceListPage.jsx';
+import PaymentPage from '../features/payment/pages/PaymentPage.jsx';
 
 export const financeMenuItems = [
   {
@@ -96,23 +99,15 @@ export const financeAdminRoutes = [
   },
   {
     path: 'invoices',
-    element: (
-      <PlaceholderPage
-        title="Khoản thu & Hóa đơn"
-        taskCode="A2-01"
-        description="Gom Bill chưa trả cùng hộ thành Invoice và quản lý hủy hóa đơn."
-      />
-    ),
+    element: <InvoiceListPage />,
+  },
+  {
+    path: 'invoices/:id',
+    element: <InvoiceDetailPage />,
   },
   {
     path: 'payments',
-    element: (
-      <PlaceholderPage
-        title="Thu phí trực tiếp"
-        taskCode="A2-02"
-        description="Ghi nhận thanh toán trực tiếp cho hóa đơn hoặc Bill lẻ."
-      />
-    ),
+    element: <PaymentPage />,
   },
   {
     path: 'contributions',

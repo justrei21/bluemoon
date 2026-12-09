@@ -18,11 +18,6 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
 
     List<Vehicle> findAllByHouseholdIdAndDeletedFalseOrderByIdAsc(Long householdId);
 
-    /**
-     * Checks existence by normalized plate across all statuses and soft-deleted rows (used by Seeder).
-     */
-    boolean existsByPlate(String plate);
-
     boolean existsByPlateAndStatusAndDeletedFalse(String plate, VehicleStatus status);
 
     @Query("""
