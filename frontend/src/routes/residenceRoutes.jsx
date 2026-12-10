@@ -8,10 +8,12 @@ import {
   TeamOutlined,
 } from '@ant-design/icons';
 import PlaceholderPage from '../components/PlaceholderPage.jsx';
+import AuditLogPage from '../features/audit/pages/AuditLogPage.jsx';
 import ChangePasswordPage from '../features/auth/pages/ChangePasswordPage.jsx';
 import LoginPage from '../features/auth/pages/LoginPage.jsx';
 import ProfilePage from '../features/auth/pages/ProfilePage.jsx';
 import RegisterPage from '../features/auth/pages/RegisterPage.jsx';
+import UserManagementPage from '../features/user/pages/UserManagementPage.jsx';
 
 export const residenceMenuItems = [
   {
@@ -76,13 +78,7 @@ export const accountRoutes = [
 export const residenceAdminRoutes = [
   {
     path: 'users',
-    element: (
-      <PlaceholderPage
-        title="Quản lý Tài khoản"
-        taskCode="B1-02"
-        description="Duyệt, khóa, liên kết nhân khẩu và tạo tài khoản ADMIN."
-      />
-    ),
+    element: <UserManagementPage />,
   },
   {
     path: 'apartments',
@@ -136,12 +132,6 @@ export const residenceAdminRoutes = [
   },
   {
     path: 'audit-logs',
-    element: (
-      <PlaceholderPage
-        title="Nhật ký hệ thống (AuditLog)"
-        taskCode="B1-02"
-        description="Tra cứu nhật ký thao tác quản trị trên hệ thống."
-      />
-    ),
+    element: <AuditLogPage />,
   },
 ];
