@@ -67,7 +67,12 @@ public class SecurityConfig {
                     auth.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll();
                     auth.requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll();
                     auth.requestMatchers("/api/admin/**").hasRole("ADMIN");
-                    auth.requestMatchers("/api/fee-units/**", "/api/utility-bills/**").hasRole("ADMIN");
+                    auth.requestMatchers(
+                            "/api/fee-units/**",
+                            "/api/utility-bills/**",
+                            "/api/invoices/**",
+                            "/api/bills/**",
+                            "/api/payments/**").hasRole("ADMIN");
                     auth.requestMatchers(HttpMethod.GET, "/api/me").hasAnyRole("USER", "ADMIN");
                     auth.requestMatchers(HttpMethod.PUT, "/api/me", "/api/me/password").hasAnyRole("USER", "ADMIN");
                     if (isDevProfile) {
