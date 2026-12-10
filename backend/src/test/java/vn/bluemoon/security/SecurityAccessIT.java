@@ -23,6 +23,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -102,8 +103,30 @@ class SecurityAccessIT extends AbstractIntegrationTest {
         mockMvc.perform(bearer(get("/api/me"), userToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.role").value("USER"));
-        mockMvc.perform(bearer(put("/api/me"), userToken)).andExpect(status().isOk());
-        mockMvc.perform(bearer(put("/api/me/password"), adminToken)).andExpect(status().isOk());
+        mockMvc.perform(bearer(put("/api/me"), userToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "fullName": "Updated Sec User",
+                                  "email": "tst-sec-user@example.com",
+                                  "phone": "0900000088"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.fullName").value("Updated Sec User"));
+
+        User disposableAdmin = createUser("TST-sec-admin-pwd", UserRole.ADMIN, UserStatus.ACTIVE, 0);
+        String disposableAdminToken = jwtService.generateToken(disposableAdmin.getId(), UserRole.ADMIN, 0);
+        mockMvc.perform(bearer(put("/api/me/password"), disposableAdminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "oldPassword": "TestPassword123!",
+                                  "newPassword": "NewPassword123!"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
     }
 
     @Test
