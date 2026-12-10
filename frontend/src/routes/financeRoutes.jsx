@@ -11,6 +11,12 @@ import {
 import PlaceholderPage from '../components/PlaceholderPage.jsx';
 import FeeRatesPage from '../features/fee/pages/FeeRatesPage.jsx';
 import BillingPage from '../features/billing/pages/BillingPage.jsx';
+import InvoiceDetailPage from '../features/billing/pages/InvoiceDetailPage.jsx';
+import InvoiceListPage from '../features/billing/pages/InvoiceListPage.jsx';
+import PaymentPage from '../features/payment/pages/PaymentPage.jsx';
+import ContributionPage from '../features/contribution/pages/ContributionPage.jsx';
+import StatisticsPage from '../features/statistics/pages/StatisticsPage.jsx';
+import DashboardPage from '../features/statistics/pages/DashboardPage.jsx';
 
 export const financeMenuItems = [
   {
@@ -58,13 +64,7 @@ export const financeMenuItems = [
 export const financeAdminRoutes = [
   {
     path: 'dashboard',
-    element: (
-      <PlaceholderPage
-        title="Tổng quan quản trị"
-        taskCode="A3-03"
-        description="Báo cáo nhanh tình trạng căn hộ, thu phí và đóng góp."
-      />
-    ),
+    element: <DashboardPage />,
   },
   {
     path: 'fee-units',
@@ -86,42 +86,22 @@ export const financeAdminRoutes = [
   },
   {
     path: 'invoices',
-    element: (
-      <PlaceholderPage
-        title="Khoản thu & Hóa đơn"
-        taskCode="A2-01"
-        description="Gom Bill chưa trả cùng hộ thành Invoice và quản lý hủy hóa đơn."
-      />
-    ),
+    element: <InvoiceListPage />,
+  },
+  {
+    path: 'invoices/:id',
+    element: <InvoiceDetailPage />,
   },
   {
     path: 'payments',
-    element: (
-      <PlaceholderPage
-        title="Thu phí trực tiếp"
-        taskCode="A2-02"
-        description="Ghi nhận thanh toán trực tiếp cho hóa đơn hoặc Bill lẻ."
-      />
-    ),
+    element: <PaymentPage />,
   },
   {
     path: 'contributions',
-    element: (
-      <PlaceholderPage
-        title="Quỹ & Đợt đóng góp tự nguyện"
-        taskCode="A3-01 / A3-02"
-        description="Quản lý loại quỹ, đợt thu và ghi nhận hộ đóng góp."
-      />
-    ),
+    element: <ContributionPage />,
   },
   {
     path: 'statistics',
-    element: (
-      <PlaceholderPage
-        title="Thống kê thu phí & đóng góp"
-        taskCode="A3-03"
-        description="Thống kê phải thu, đã thu, còn nợ và quỹ tự nguyện."
-      />
-    ),
+    element: <StatisticsPage />,
   },
 ];
