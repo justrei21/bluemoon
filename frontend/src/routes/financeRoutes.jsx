@@ -9,9 +9,13 @@ import {
   WalletOutlined,
 } from '@ant-design/icons';
 import PlaceholderPage from '../components/PlaceholderPage.jsx';
+import FeeRatesPage from '../features/fee/pages/FeeRatesPage.jsx';
 import InvoiceDetailPage from '../features/billing/pages/InvoiceDetailPage.jsx';
 import InvoiceListPage from '../features/billing/pages/InvoiceListPage.jsx';
 import PaymentPage from '../features/payment/pages/PaymentPage.jsx';
+import ContributionPage from '../features/contribution/pages/ContributionPage.jsx';
+import StatisticsPage from '../features/statistics/pages/StatisticsPage.jsx';
+import DashboardPage from '../features/statistics/pages/DashboardPage.jsx';
 
 export const financeMenuItems = [
   {
@@ -59,23 +63,11 @@ export const financeMenuItems = [
 export const financeAdminRoutes = [
   {
     path: 'dashboard',
-    element: (
-      <PlaceholderPage
-        title="Tổng quan quản trị"
-        taskCode="A3-03"
-        description="Báo cáo nhanh tình trạng căn hộ, thu phí và đóng góp."
-      />
-    ),
+    element: <DashboardPage />,
   },
   {
     path: 'fee-units',
-    element: (
-      <PlaceholderPage
-        title="Quản lý Đơn giá"
-        taskCode="A1-01"
-        description="Danh mục 7 loại phí và lịch sử đơn giá theo loại căn."
-      />
-    ),
+    element: <FeeRatesPage />,
   },
   {
     path: 'billing',
@@ -111,22 +103,10 @@ export const financeAdminRoutes = [
   },
   {
     path: 'contributions',
-    element: (
-      <PlaceholderPage
-        title="Quỹ & Đợt đóng góp tự nguyện"
-        taskCode="A3-01 / A3-02"
-        description="Quản lý loại quỹ, đợt thu và ghi nhận hộ đóng góp."
-      />
-    ),
+    element: <ContributionPage />,
   },
   {
     path: 'statistics',
-    element: (
-      <PlaceholderPage
-        title="Thống kê thu phí & đóng góp"
-        taskCode="A3-03"
-        description="Thống kê phải thu, đã thu, còn nợ và quỹ tự nguyện."
-      />
-    ),
+    element: <StatisticsPage />,
   },
 ];

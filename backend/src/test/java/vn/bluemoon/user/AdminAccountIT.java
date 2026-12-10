@@ -293,7 +293,7 @@ class AdminAccountIT extends AbstractIntegrationTest {
         assertThat(auditRes.getResponse().getContentAsString())
                 .doesNotContain(RAW_PASSWORD).doesNotContain("passwordHash");
 
-        auditLogService.log((Long) null, SYSTEM_AUDIT_ACTION, "SYSTEM", 999999L, Map.of("source", "scheduler"));
+        auditLogService.log(null, SYSTEM_AUDIT_ACTION, "SYSTEM", 999999L, Map.of("source", "scheduler"));
         mockMvc.perform(bearer(get("/api/admin/audit-logs").param("action", SYSTEM_AUDIT_ACTION), adminToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.totalItems").value(1))
