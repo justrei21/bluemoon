@@ -11,7 +11,11 @@ public record BillResponse(
         Long householdId,
         Long apartmentId,
         Long collectionPeriodId,
+        int year,
+        int month,
         FeeTypeCode feeTypeCode,
+        String feeTypeName,
+        Long feeRateId,
         BigDecimal amount,
         BillStatus status,
         LocalDate dueDate,
@@ -19,9 +23,14 @@ public record BillResponse(
         BigDecimal unitPrice,
         BigDecimal area,
         Integer vehicleCount,
+        String vehiclePlates,
         BigDecimal usageQuantity,
+        String providerNoticeCode,
+        Long activeInvoiceId,
         String paymentReferenceCode,
+        String qrCodeUrl,
         String cancelReason,
+        Instant cancelledAt,
         Instant createdAt,
-        boolean inActiveInvoice
-) {}
+        Instant updatedAt) {
+}

@@ -10,6 +10,7 @@ import {
 } from '@ant-design/icons';
 import PlaceholderPage from '../components/PlaceholderPage.jsx';
 import FeeRatesPage from '../features/fee/pages/FeeRatesPage.jsx';
+import BillingPage from '../features/billing/pages/BillingPage.jsx';
 import InvoiceDetailPage from '../features/billing/pages/InvoiceDetailPage.jsx';
 import InvoiceListPage from '../features/billing/pages/InvoiceListPage.jsx';
 import PaymentPage from '../features/payment/pages/PaymentPage.jsx';
@@ -71,13 +72,7 @@ export const financeAdminRoutes = [
   },
   {
     path: 'billing',
-    element: (
-      <PlaceholderPage
-        title="Đợt thu tháng & Khoản thu"
-        taskCode="A1-02"
-        description="Sinh phí định kỳ ngày 1 hàng tháng và tra cứu Bill."
-      />
-    ),
+    element: <BillingPage />,
   },
   {
     path: 'utility-bills',

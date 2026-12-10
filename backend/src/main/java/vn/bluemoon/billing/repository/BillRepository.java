@@ -1,17 +1,67 @@
 package vn.bluemoon.billing.repository;
 
 import jakarta.persistence.LockModeType;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import vn.bluemoon.billing.entity.Bill;
 import vn.bluemoon.billing.entity.BillStatus;
+import vn.bluemoon.fee.entity.FeeTypeCode;
 
 public interface BillRepository extends JpaRepository<Bill, Long> {
+
+    @Query(
+            value = """
+                    SELECT b FROM Bill b
+                    JOIN FETCH b.collectionPeriod cp
+                    JOIN FETCH b.feeType ft
+                    JOIN FETCH b.apartment a
+                    WHERE (:collectionPeriodId IS NULL OR cp.id = :collectionPeriodId)
+                      AND (:year IS NULL OR cp.year = :year)
+                      AND (:month IS NULL OR cp.month = :month)
+                      AND (:feeTypeCode IS NULL OR ft.code = :feeTypeCode)
+                      AND (:householdId IS NULL OR b.household.id = :householdId)
+                      AND (:apartmentId IS NULL OR a.id = :apartmentId)
+                      AND (:apartmentCode IS NULL OR b.apartmentCode = :apartmentCode)
+                      AND (:status IS NULL OR b.status = :status)
+                      AND (:overdueOnly = false OR (b.status = vn.bluemoon.billing.entity.BillStatus.UNPAID
+                          AND b.dueDate < :today))
+                    """,
+            countQuery = """
+                    SELECT COUNT(b) FROM Bill b
+                    JOIN b.collectionPeriod cp
+                    JOIN b.feeType ft
+                    JOIN b.apartment a
+                    WHERE (:collectionPeriodId IS NULL OR cp.id = :collectionPeriodId)
+                      AND (:year IS NULL OR cp.year = :year)
+                      AND (:month IS NULL OR cp.month = :month)
+                      AND (:feeTypeCode IS NULL OR ft.code = :feeTypeCode)
+                      AND (:householdId IS NULL OR b.household.id = :householdId)
+                      AND (:apartmentId IS NULL OR a.id = :apartmentId)
+                      AND (:apartmentCode IS NULL OR b.apartmentCode = :apartmentCode)
+                      AND (:status IS NULL OR b.status = :status)
+                      AND (:overdueOnly = false OR (b.status = vn.bluemoon.billing.entity.BillStatus.UNPAID
+                          AND b.dueDate < :today))
+                    """)
+    Page<Bill> search(
+            @Param("collectionPeriodId") Long collectionPeriodId,
+            @Param("year") Short year,
+            @Param("month") Byte month,
+            @Param("feeTypeCode") FeeTypeCode feeTypeCode,
+            @Param("householdId") Long householdId,
+            @Param("apartmentId") Long apartmentId,
+            @Param("apartmentCode") String apartmentCode,
+            @Param("status") BillStatus status,
+            @Param("overdueOnly") boolean overdueOnly,
+            @Param("today") LocalDate today,
+            Pageable pageable);
 
     /**
      * Counts non-cancelled bills for a single (apartment, period, feeType) tuple.

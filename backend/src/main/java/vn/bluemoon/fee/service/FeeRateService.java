@@ -5,6 +5,8 @@ import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -63,6 +65,25 @@ public class FeeRateService {
                 apartmentType,
                 effectiveAt,
                 pageable).map(this::toFeeRateResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<FeeRate> findEffectiveRate(
+            FeeTypeCode feeTypeCode,
+            ApartmentType apartmentType,
+            LocalDate cutoffDate) {
+        Objects.requireNonNull(feeTypeCode, "feeTypeCode must not be null");
+        Objects.requireNonNull(cutoffDate, "cutoffDate must not be null");
+
+        return feeTypeRepository.findByCode(feeTypeCode)
+                .map(feeType -> feeRateRepository.findEffectiveByFeeTypeIdAtDate(
+                        feeType.getId(), cutoffDate))
+                .flatMap(rates -> rates.stream()
+                        .filter(rate -> rate.getApartmentType() == apartmentType)
+                        .findFirst()
+                        .or(() -> rates.stream()
+                                .filter(rate -> rate.getApartmentType() == null)
+                                .findFirst()));
     }
 
     @Transactional
