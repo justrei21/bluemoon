@@ -88,7 +88,7 @@ public class BillingScheduler {
         details.put("error", failure.getMessage());
         try {
             auditLogService.log(
-                    null,
+                    (Long)null,
                     "BILLING_GENERATION_FAILED",
                     "CollectionPeriod",
                     null,

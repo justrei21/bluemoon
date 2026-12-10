@@ -193,13 +193,18 @@ public class InvoiceService {
     }
 
     private BillResponse toBillResponse(Bill bill) {
-        boolean inActiveInvoice = invoiceItemRepository.existsByBillIdAndActiveTrue(bill.getId());
+        Long activeInvoiceId = invoiceItemRepository.findActiveInvoiceIdByBillId(bill.getId())
+                .orElse(null);
         return new BillResponse(
                 bill.getId(),
                 bill.getHousehold().getId(),
                 bill.getApartment().getId(),
                 bill.getCollectionPeriod().getId(),
+                bill.getCollectionPeriod().getYear().intValue(),
+                bill.getCollectionPeriod().getMonth().intValue(),
                 bill.getFeeType().getCode(),
+                bill.getFeeType().getName(),
+                bill.getFeeRate() == null ? null : bill.getFeeRate().getId(),
                 bill.getAmount(),
                 bill.getStatus(),
                 bill.getDueDate(),
@@ -207,12 +212,16 @@ public class InvoiceService {
                 bill.getUnitPrice(),
                 bill.getArea(),
                 bill.getVehicleCount(),
+                bill.getVehiclePlates(),
                 bill.getUsageQuantity(),
+                bill.getProviderNoticeCode(),
+                activeInvoiceId,
                 bill.getPaymentReferenceCode(),
+                bill.getQrCodeUrl(),
                 bill.getCancelReason(),
+                bill.getCancelledAt(),
                 bill.getCreatedAt(),
-                inActiveInvoice
-        );
+                bill.getUpdatedAt());
     }
 
     private InvoiceResponse toResponse(Invoice invoice, List<InvoiceItem> items) {

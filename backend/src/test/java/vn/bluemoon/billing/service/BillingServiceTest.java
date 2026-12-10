@@ -62,7 +62,7 @@ class BillingServiceTest {
 
         verify(billRepository, never()).flush();
         verify(auditLogService, never()).log(
-                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.<Long>any(),
                 org.mockito.ArgumentMatchers.anyString(),
                 org.mockito.ArgumentMatchers.anyString(),
                 org.mockito.ArgumentMatchers.any(),

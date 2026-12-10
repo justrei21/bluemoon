@@ -14,6 +14,12 @@ public interface InvoiceItemRepository extends JpaRepository<InvoiceItem, Long> 
 
     Optional<InvoiceItem> findByBillIdAndActiveTrue(Long billId);
 
+    @Query("""
+            SELECT ii.invoice.id FROM InvoiceItem ii
+            WHERE ii.bill.id = :billId AND ii.active = true
+            """)
+    Optional<Long> findActiveInvoiceIdByBillId(@Param("billId") Long billId);
+
     boolean existsByBillIdAndActiveTrue(Long billId);
 
     @Query("""
