@@ -15,7 +15,8 @@ import vn.bluemoon.audit.repository.AuditLogRepository;
 import vn.bluemoon.user.entity.User;
 
 /**
- * Shared service for persisting administrative and system {@link AuditLog} records
+ * Shared service for persisting administrative and system {@link AuditLog}
+ * records
  * with recursive stripping of sensitive keys from JSON detail payloads.
  */
 @Service
@@ -57,6 +58,16 @@ public class AuditLogService {
         entry.setDetail(sanitizeDetail(detail));
 
         return auditLogRepository.save(entry).getId();
+    }
+
+    @Transactional
+    public Long log(
+            User actor,
+            String action,
+            String entityType,
+            Long entityId,
+            Map<String, Object> detail) {
+        return log(actor != null ? actor.getId() : null, action, entityType, entityId, detail);
     }
 
     static Map<String, Object> sanitizeDetail(Map<String, Object> detail) {
