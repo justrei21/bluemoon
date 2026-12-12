@@ -15,6 +15,7 @@ import LoginPage from '../features/auth/pages/LoginPage.jsx';
 import ProfilePage from '../features/auth/pages/ProfilePage.jsx';
 import RegisterPage from '../features/auth/pages/RegisterPage.jsx';
 import HouseholdManagementPage from '../features/household/pages/HouseholdManagementPage.jsx';
+import ResidentManagementPage from '../features/resident/pages/ResidentManagementPage.jsx';
 import UserManagementPage from '../features/user/pages/UserManagementPage.jsx';
 import VehicleManagementPage from '../features/vehicle/pages/VehicleManagementPage.jsx';
 
@@ -93,13 +94,7 @@ export const residenceAdminRoutes = [
   },
   {
     path: 'residents',
-    element: (
-      <PlaceholderPage
-        title="Nhân khẩu & Biến đổi nhân khẩu"
-        taskCode="B2-01"
-        description="Tra cứu đa tiêu chí nhân khẩu và ghi nhận lịch sử biến đổi."
-      />
-    ),
+    element: <ResidentManagementPage />,
   },
   {
     path: 'temporary-stays',
