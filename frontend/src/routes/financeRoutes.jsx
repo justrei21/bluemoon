@@ -9,6 +9,9 @@ import {
   WalletOutlined,
 } from '@ant-design/icons';
 import PlaceholderPage from '../components/PlaceholderPage.jsx';
+import FeeRatesPage from '../features/fee/pages/FeeRatesPage.jsx';
+import BillingPage from '../features/billing/pages/BillingPage.jsx';
+import UtilityBatchPage from '../features/billing/pages/UtilityBatchPage.jsx';
 import InvoiceDetailPage from '../features/billing/pages/InvoiceDetailPage.jsx';
 import InvoiceListPage from '../features/billing/pages/InvoiceListPage.jsx';
 import PaymentPage from '../features/payment/pages/PaymentPage.jsx';
@@ -66,33 +69,15 @@ export const financeAdminRoutes = [
   },
   {
     path: 'fee-units',
-    element: (
-      <PlaceholderPage
-        title="Quản lý Đơn giá"
-        taskCode="A1-01"
-        description="Danh mục 7 loại phí và lịch sử đơn giá theo loại căn."
-      />
-    ),
+    element: <FeeRatesPage />,
   },
   {
     path: 'billing',
-    element: (
-      <PlaceholderPage
-        title="Đợt thu tháng & Khoản thu"
-        taskCode="A1-02"
-        description="Sinh phí định kỳ ngày 1 hàng tháng và tra cứu Bill."
-      />
-    ),
+    element: <BillingPage />,
   },
   {
     path: 'utility-bills',
-    element: (
-      <PlaceholderPage
-        title="Nhập tiện ích theo lô"
-        taskCode="A1-03"
-        description="Nhập điện, nước, internet theo lô kèm xem trước lỗi."
-      />
-    ),
+    element: <UtilityBatchPage />,
   },
   {
     path: 'invoices',

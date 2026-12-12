@@ -8,12 +8,16 @@ import {
   TeamOutlined,
 } from '@ant-design/icons';
 import PlaceholderPage from '../components/PlaceholderPage.jsx';
+import ApartmentManagementPage from '../features/apartment/pages/ApartmentManagementPage.jsx';
 import AuditLogPage from '../features/audit/pages/AuditLogPage.jsx';
 import ChangePasswordPage from '../features/auth/pages/ChangePasswordPage.jsx';
 import LoginPage from '../features/auth/pages/LoginPage.jsx';
 import ProfilePage from '../features/auth/pages/ProfilePage.jsx';
 import RegisterPage from '../features/auth/pages/RegisterPage.jsx';
+import HouseholdManagementPage from '../features/household/pages/HouseholdManagementPage.jsx';
+import ResidentManagementPage from '../features/resident/pages/ResidentManagementPage.jsx';
 import UserManagementPage from '../features/user/pages/UserManagementPage.jsx';
+import VehicleManagementPage from '../features/vehicle/pages/VehicleManagementPage.jsx';
 
 export const residenceMenuItems = [
   {
@@ -82,33 +86,15 @@ export const residenceAdminRoutes = [
   },
   {
     path: 'apartments',
-    element: (
-      <PlaceholderPage
-        title="Quản lý Căn hộ"
-        taskCode="B1-03"
-        description="Danh sách 30 tầng / 150 căn hộ theo tầng, loại căn và trạng thái."
-      />
-    ),
+    element: <ApartmentManagementPage />,
   },
   {
     path: 'households',
-    element: (
-      <PlaceholderPage
-        title="Quản lý Hộ gia đình"
-        taskCode="B1-03"
-        description="Tạo hộ, đổi chủ hộ và kết thúc hộ gia đình."
-      />
-    ),
+    element: <HouseholdManagementPage />,
   },
   {
     path: 'residents',
-    element: (
-      <PlaceholderPage
-        title="Nhân khẩu & Biến đổi nhân khẩu"
-        taskCode="B2-01"
-        description="Tra cứu đa tiêu chí nhân khẩu và ghi nhận lịch sử biến đổi."
-      />
-    ),
+    element: <ResidentManagementPage />,
   },
   {
     path: 'temporary-stays',
@@ -122,13 +108,7 @@ export const residenceAdminRoutes = [
   },
   {
     path: 'vehicles',
-    element: (
-      <PlaceholderPage
-        title="Quản lý Phương tiện"
-        taskCode="B2-03"
-        description="Đăng ký và hủy phương tiện xe máy, ô tô theo hộ gia đình."
-      />
-    ),
+    element: <VehicleManagementPage />,
   },
   {
     path: 'audit-logs',
