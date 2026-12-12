@@ -7,7 +7,6 @@ import {
   ScheduleOutlined,
   TeamOutlined,
 } from '@ant-design/icons';
-import PlaceholderPage from '../components/PlaceholderPage.jsx';
 import ApartmentManagementPage from '../features/apartment/pages/ApartmentManagementPage.jsx';
 import AuditLogPage from '../features/audit/pages/AuditLogPage.jsx';
 import ChangePasswordPage from '../features/auth/pages/ChangePasswordPage.jsx';
@@ -16,6 +15,7 @@ import ProfilePage from '../features/auth/pages/ProfilePage.jsx';
 import RegisterPage from '../features/auth/pages/RegisterPage.jsx';
 import HouseholdManagementPage from '../features/household/pages/HouseholdManagementPage.jsx';
 import ResidentManagementPage from '../features/resident/pages/ResidentManagementPage.jsx';
+import TemporaryStayPage from '../features/resident/pages/TemporaryStayPage.jsx';
 import UserManagementPage from '../features/user/pages/UserManagementPage.jsx';
 import VehicleManagementPage from '../features/vehicle/pages/VehicleManagementPage.jsx';
 
@@ -98,13 +98,7 @@ export const residenceAdminRoutes = [
   },
   {
     path: 'temporary-stays',
-    element: (
-      <PlaceholderPage
-        title="Tạm trú & Tạm vắng"
-        taskCode="B2-02"
-        description="Quản lý đăng ký, kết thúc và tra cứu tạm trú, tạm vắng."
-      />
-    ),
+    element: <TemporaryStayPage />,
   },
   {
     path: 'vehicles',
