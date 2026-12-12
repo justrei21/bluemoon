@@ -115,6 +115,14 @@ public class HouseholdQueryService {
         return result;
     }
 
+    @Transactional
+    public Optional<Household> findEntityByIdForUpdate(Long householdId) {
+        if (householdId == null) {
+            return Optional.empty();
+        }
+        return householdRepository.findByIdForUpdate(householdId);
+    }
+
     private static boolean isEligibleApartment(Apartment apartment) {
         return apartment != null
                 && !apartment.isDeleted()
