@@ -16,6 +16,7 @@ import ProfilePage from '../features/auth/pages/ProfilePage.jsx';
 import RegisterPage from '../features/auth/pages/RegisterPage.jsx';
 import HouseholdManagementPage from '../features/household/pages/HouseholdManagementPage.jsx';
 import UserManagementPage from '../features/user/pages/UserManagementPage.jsx';
+import VehicleManagementPage from '../features/vehicle/pages/VehicleManagementPage.jsx';
 
 export const residenceMenuItems = [
   {
@@ -112,13 +113,7 @@ export const residenceAdminRoutes = [
   },
   {
     path: 'vehicles',
-    element: (
-      <PlaceholderPage
-        title="Quản lý Phương tiện"
-        taskCode="B2-03"
-        description="Đăng ký và hủy phương tiện xe máy, ô tô theo hộ gia đình."
-      />
-    ),
+    element: <VehicleManagementPage />,
   },
   {
     path: 'audit-logs',
