@@ -3,9 +3,15 @@ package vn.bluemoon;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import org.junit.jupiter.api.AfterEach;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.data.domain.PageRequest;
 import vn.bluemoon.apartment.entity.Apartment;
 import vn.bluemoon.apartment.entity.ApartmentStatus;
@@ -32,6 +38,11 @@ import vn.bluemoon.vehicle.repository.VehicleRepository;
 
 abstract class AbstractBillingIntegrationTest extends AbstractIntegrationTest {
 
+    private final List<BillingFixture> fixtures = new ArrayList<>();
+    private final Set<Long> vehicleIds = new LinkedHashSet<>();
+    private final Set<Long> feeRateIds = new LinkedHashSet<>();
+
+    @Autowired protected JdbcTemplate jdbcTemplate;
     @Autowired protected FloorRepository floorRepository;
     @Autowired protected ApartmentRepository apartmentRepository;
     @Autowired protected HouseholdRepository householdRepository;
@@ -72,7 +83,9 @@ abstract class AbstractBillingIntegrationTest extends AbstractIntegrationTest {
         household.setStartDate(period.atDay(1).minusMonths(1));
         household = householdRepository.save(household);
 
-        return new BillingFixture(apartment.getId(), household.getId(), period, suffix);
+        BillingFixture fixture = new BillingFixture(apartment.getId(), household.getId(), period, suffix);
+        fixtures.add(fixture);
+        return fixture;
     }
 
     protected void addVehicle(
@@ -87,7 +100,7 @@ abstract class AbstractBillingIntegrationTest extends AbstractIntegrationTest {
         vehicle.setType(type);
         vehicle.setRegisteredFrom(registeredFrom);
         vehicle.setStatus(VehicleStatus.ACTIVE);
-        vehicleRepository.save(vehicle);
+        vehicleIds.add(vehicleRepository.save(vehicle).getId());
     }
 
     protected void addRate(
@@ -100,7 +113,60 @@ abstract class AbstractBillingIntegrationTest extends AbstractIntegrationTest {
         rate.setApartmentType(apartmentType);
         rate.setUnitPrice(new BigDecimal(unitPrice));
         rate.setEffectiveFrom(effectiveFrom);
-        feeRateRepository.save(rate);
+        feeRateIds.add(feeRateRepository.save(rate).getId());
+    }
+
+    @AfterEach
+    void cleanupBillingFixtures() {
+        Set<Long> collectionPeriodIds = new LinkedHashSet<>();
+        Set<Long> billIds = new LinkedHashSet<>();
+        for (BillingFixture fixture : fixtures) {
+            List<Long> periodIds = jdbcTemplate.queryForList(
+                    "SELECT id FROM collection_periods WHERE year = ? AND month = ?",
+                    Long.class,
+                    (short) fixture.period().getYear(),
+                    (byte) fixture.period().getMonthValue());
+            collectionPeriodIds.addAll(periodIds);
+            for (Long periodId : periodIds) {
+                billIds.addAll(jdbcTemplate.queryForList(
+                        "SELECT id FROM bills WHERE apartment_id = ? AND collection_period_id = ?",
+                        Long.class,
+                        fixture.apartmentId(),
+                        periodId));
+            }
+        }
+
+        for (Long periodId : collectionPeriodIds) {
+            jdbcTemplate.update(
+                    "DELETE FROM audit_logs WHERE entity_type = ? AND entity_id = ?",
+                    "CollectionPeriod",
+                    periodId);
+        }
+        for (Long billId : billIds) {
+            jdbcTemplate.update("DELETE FROM invoice_items WHERE bill_id = ?", billId);
+            jdbcTemplate.update("DELETE FROM bills WHERE id = ?", billId);
+        }
+        for (Long periodId : collectionPeriodIds) {
+            jdbcTemplate.update(
+                    "DELETE FROM collection_periods WHERE id = ? "
+                            + "AND NOT EXISTS (SELECT 1 FROM bills WHERE collection_period_id = ?)",
+                    periodId,
+                    periodId);
+        }
+        for (Long vehicleId : vehicleIds) {
+            jdbcTemplate.update("DELETE FROM vehicles WHERE id = ?", vehicleId);
+        }
+        for (BillingFixture fixture : fixtures) {
+            jdbcTemplate.update("DELETE FROM households WHERE id = ?", fixture.householdId());
+            jdbcTemplate.update("DELETE FROM apartments WHERE id = ?", fixture.apartmentId());
+        }
+        for (Long feeRateId : feeRateIds) {
+            jdbcTemplate.update("DELETE FROM fee_rates WHERE id = ?", feeRateId);
+        }
+
+        fixtures.clear();
+        vehicleIds.clear();
+        feeRateIds.clear();
     }
 
     protected BillResponse[] billsFor(BillingFixture fixture) {

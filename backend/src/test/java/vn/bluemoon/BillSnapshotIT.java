@@ -34,7 +34,11 @@ class BillSnapshotIT extends AbstractBillingIntegrationTest {
         var apartment = apartmentRepository.findById(fixture.apartmentId()).orElseThrow();
         apartment.setArea(new java.math.BigDecimal("90.00"));
         apartmentRepository.save(apartment);
-        addRate(FeeTypeCode.SERVICE, vn.bluemoon.apartment.entity.ApartmentType.STANDARD, "15000.00", cutoff);
+        addRate(
+                FeeTypeCode.SERVICE,
+                vn.bluemoon.apartment.entity.ApartmentType.STANDARD,
+                "15000.00",
+                cutoff.plusMonths(1));
         addVehicle(fixture, VehicleType.MOTORBIKE, "MB2", cutoff.minusDays(1));
 
         var rerun = billingGenerationService.generate(
