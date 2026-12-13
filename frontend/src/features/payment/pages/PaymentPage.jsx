@@ -10,10 +10,11 @@
  */
 import { useEffect, useState } from 'react';
 import {
-  Alert, Button, Card, Descriptions, Form, Input, InputNumber,
-  message, Modal, Radio, Space, Table, Tag, Typography,
+  Alert, Button, Card, Descriptions, Form, Input,
+  message, Modal, Radio, Select, Space, Table, Tag, Typography,
 } from 'antd';
 import { useLocation } from 'react-router-dom';
+import { listHouseholds } from '../../../api/householdApi.js';
 import { getInvoicesByHousehold, getUnpaidBills } from '../../../api/invoiceApi.js';
 import { markBillPaid, markInvoicePaid } from '../../../api/paymentApi.js';
 import { formatCurrencyVnd, formatDate, formatDateTime } from '../../../utils/format.js';
@@ -27,6 +28,19 @@ export default function PaymentPage() {
   const location = useLocation();
 
   const [householdId, setHouseholdId] = useState('');
+  const [householdOptions, setHouseholdOptions] = useState([]);
+
+  useEffect(() => {
+    listHouseholds({ page: 0, size: 100 })
+      .then((r) => {
+        const items = r?.items ?? [];
+        setHouseholdOptions(items.map((h) => ({
+          value: h.id,
+          label: `${h.apartmentCode} — ${h.code}`,
+        })));
+      })
+      .catch((e) => message.error('Không tải được danh sách hộ: ' + (e?.response?.status ?? e?.message)));
+  }, []);
   const [loading, setLoading] = useState(false);
   const [invoices, setInvoices] = useState([]);
   const [bills, setBills] = useState([]);
@@ -142,12 +156,14 @@ export default function PaymentPage() {
       {/* Search */}
       <Card style={{ marginBottom: 16 }}>
         <Space>
-          <InputNumber
-            placeholder="ID hộ gia đình"
+          <Select
+            placeholder="Chọn căn hộ"
             value={householdId || undefined}
             onChange={(v) => setHouseholdId(v || '')}
-            style={{ width: 180 }}
-            min={1}
+            options={householdOptions}
+            showSearch
+            filterOption={(input, opt) => opt.label.toLowerCase().includes(input.toLowerCase())}
+            style={{ width: 240 }}
           />
           <Button type="primary" onClick={handleSearch} loading={loading}>
             Tìm kiếm
