@@ -44,6 +44,16 @@ public interface HouseholdRepository extends JpaRepository<Household, Long> {
     @Query("""
             SELECT h FROM Household h
             JOIN FETCH h.apartment a
+            JOIN FETCH a.floor f
+            LEFT JOIN FETCH h.headResident hr
+            WHERE h.id = :id
+              AND h.deleted = false
+            """)
+    Optional<Household> findWithApartmentFloorAndHeadByIdAndDeletedFalse(@Param("id") Long id);
+
+    @Query("""
+            SELECT h FROM Household h
+            JOIN FETCH h.apartment a
             LEFT JOIN FETCH h.headResident hr
             WHERE h.id = :id
               AND h.deleted = false

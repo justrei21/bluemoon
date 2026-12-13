@@ -28,6 +28,17 @@ public interface ResidentRepository extends JpaRepository<Resident, Long> {
 
     List<Resident> findAllByHouseholdIdAndDeletedFalseOrderByIdAsc(Long householdId);
 
+    @Query("""
+            SELECT r FROM Resident r
+            JOIN FETCH r.household h
+            JOIN FETCH h.apartment a
+            WHERE h.id = :householdId
+              AND r.deleted = false
+            ORDER BY r.id ASC
+            """)
+    List<Resident> findAllWithHouseholdAndApartmentByHouseholdIdAndDeletedFalseOrderByIdAsc(
+            @Param("householdId") Long householdId);
+
     @Query("SELECT r.household.id FROM Resident r WHERE r.id = :id AND r.deleted = false")
     Optional<Long> findHouseholdIdByIdAndDeletedFalse(@Param("id") Long id);
 

@@ -1,5 +1,7 @@
 package vn.bluemoon.user.service;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -69,6 +71,27 @@ public class UserService {
                         user.getRole(),
                         user.getStatus(),
                         user.getTokenVersion()));
+    }
+
+    @Transactional(readOnly = true)
+    public List<Long> findActiveLinkedPortalUserIds() {
+        return userRepository.findAllActiveLinkedPortalUserIds();
+    }
+
+    @Transactional(readOnly = true)
+    public List<Long> findActiveUserIdsByIds(Collection<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        return userRepository.findActiveUserIdsByIdIn(ids);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Long> findActivePortalUserIdsByHouseholdIds(Collection<Long> householdIds) {
+        if (householdIds == null || householdIds.isEmpty()) {
+            return List.of();
+        }
+        return userRepository.findActivePortalUserIdsByHouseholdIdIn(householdIds);
     }
 
     /**

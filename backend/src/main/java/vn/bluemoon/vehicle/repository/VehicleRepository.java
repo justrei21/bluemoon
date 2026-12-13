@@ -21,6 +21,17 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
 
     List<Vehicle> findAllByHouseholdIdAndDeletedFalseOrderByIdAsc(Long householdId);
 
+    @Query("""
+            SELECT v FROM Vehicle v
+            JOIN FETCH v.household h
+            JOIN FETCH h.apartment a
+            WHERE h.id = :householdId
+              AND v.deleted = false
+            ORDER BY v.id ASC
+            """)
+    List<Vehicle> findAllWithHouseholdAndApartmentByHouseholdIdAndDeletedFalseOrderByIdAsc(
+            @Param("householdId") Long householdId);
+
     /**
      * Checks existence by normalized plate across all statuses and soft-deleted rows (used by Seeder).
      */

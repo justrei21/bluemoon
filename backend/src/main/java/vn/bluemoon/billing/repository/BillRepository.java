@@ -86,6 +86,16 @@ public interface BillRepository extends JpaRepository<Bill, Long> {
 
     List<Bill> findAllByHouseholdIdAndStatusOrderByIdAsc(Long householdId, BillStatus status);
 
+    @Query("""
+            SELECT DISTINCT b.household.id FROM Bill b
+            WHERE b.collectionPeriod.id = :collectionPeriodId
+              AND b.status <> :excludedStatus
+            ORDER BY b.household.id ASC
+            """)
+    List<Long> findDistinctHouseholdIdsByCollectionPeriodIdAndStatusNot(
+            @Param("collectionPeriodId") Long collectionPeriodId,
+            @Param("excludedStatus") BillStatus excludedStatus);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT b FROM Bill b WHERE b.id = :id")
     Optional<Bill> findByIdForUpdate(@Param("id") Long id);
