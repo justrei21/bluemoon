@@ -1,12 +1,16 @@
 import {
+  BellOutlined,
   DashboardOutlined,
+  FileTextOutlined,
+  HistoryOutlined,
+  HomeOutlined,
   KeyOutlined,
   LogoutOutlined,
   UserOutlined,
 } from '@ant-design/icons';
 import { Button, Layout, Space, Tag, Typography } from 'antd';
 import { useEffect, useState } from 'react';
-import { Outlet, useNavigate } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   AUTH_UPDATED_EVENT,
   clearAuthSession,
@@ -16,8 +20,16 @@ import {
 const { Header, Content } = Layout;
 const { Title, Text } = Typography;
 
+const PORTAL_NAV_ITEMS = [
+  { path: '/portal/apartment', label: 'Căn hộ của tôi', icon: <HomeOutlined /> },
+  { path: '/portal/bills', label: 'Hóa đơn & Đóng góp', icon: <FileTextOutlined /> },
+  { path: '/portal/history', label: 'Lịch sử', icon: <HistoryOutlined /> },
+  { path: '/portal/notifications', label: 'Thông báo', icon: <BellOutlined /> },
+];
+
 export default function UserLayout() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [session, setSession] = useState(() => getAuthSession());
 
   useEffect(() => {
@@ -46,17 +58,35 @@ export default function UserLayout() {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          gap: 12,
+          flexWrap: 'wrap',
+          height: 'auto',
+          minHeight: 64,
+          lineHeight: 'normal',
           borderBottom: '1px solid #f0f0f0',
         }}
       >
-        <Space>
+        <Space wrap>
           <Title level={4} style={{ margin: 0 }}>
             BlueMoon
           </Title>
           <Text type="secondary">{displayName}</Text>
           {session?.role ? <Tag>{session.role}</Tag> : null}
         </Space>
-        <Space>
+        <Space wrap size="small">
+          {session?.role === 'USER'
+            ? PORTAL_NAV_ITEMS.map((item) => (
+                <Button
+                  key={item.path}
+                  type={location.pathname === item.path ? 'primary' : 'text'}
+                  ghost={location.pathname === item.path}
+                  icon={item.icon}
+                  onClick={() => navigate(item.path)}
+                >
+                  {item.label}
+                </Button>
+              ))
+            : null}
           {session?.role === 'ADMIN' ? (
             <Button
               type="primary"
@@ -91,7 +121,7 @@ export default function UserLayout() {
           </Button>
         </Space>
       </Header>
-      <Content style={{ maxWidth: 960, width: '100%', margin: '24px auto', padding: '0 16px' }}>
+      <Content style={{ maxWidth: 1120, width: '100%', margin: '24px auto', padding: '0 16px' }}>
         <Outlet />
       </Content>
     </Layout>

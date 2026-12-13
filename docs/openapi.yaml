@@ -46,6 +46,17 @@ tags:
     description: Quản lý loại quỹ, đợt đóng góp tự nguyện và ghi nhận đóng góp hộ gia đình
   - name: Statistics
     description: Thống kê thu phí, đóng góp và trang tổng quan Admin
+  # --- Phase 2 Tags ---
+  - name: Portal Residence
+    description: '[Phase 2 — Nhóm 1] Cổng cư dân: thông tin căn hộ, nhân khẩu, phương tiện, tạm trú/tạm vắng của chính hộ đang liên kết'
+  - name: Notifications
+    description: '[Phase 2 — Nhóm 1] Quản trị thông báo nội bộ, gửi thông báo thu phí hằng tháng và hộp thư cư dân'
+  - name: Portal Finance
+    description: '[Phase 2 — Nhóm 2] Cổng cư dân: tổng hợp công nợ, hóa đơn, khoản thu, lịch sử thanh toán và đóng góp của hộ'
+  - name: SePay & Reconciliation
+    description: '[Phase 2 — Nhóm 2] Sinh mã QR thanh toán, nhận SePay Webhook và đối soát giao dịch ngân hàng'
+  - name: Reports Export
+    description: '[Phase 2 — Nhóm 2] Xuất báo cáo Excel (.xlsx) và PDF (.pdf) tiếng Việt'
 
 components:
   securitySchemes:
@@ -54,6 +65,11 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: Bearer JWT trả về từ `POST /api/auth/login`
+    sepayApiKey:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: 'Header `Authorization: Apikey <SEPAY_WEBHOOK_API_KEY>` cho `POST /api/webhooks/sepay` (SPEC 2.4)'
 
   parameters:
     PageParam:
@@ -3202,6 +3218,308 @@ components:
               items:
                 $ref: '#/components/schemas/ContributionStatisticsResponse'
 
+    # ===== Phase 2 Enums & Schemas (Group 1 & Group 2) =====
+    NotificationType:
+      type: string
+      enum: [GENERAL, BILLING_MONTHLY]
+
+    BankTransactionStatus:
+      type: string
+      enum: [MATCHED, NEEDS_REVIEW, IGNORED, RESOLVED]
+
+    ReportFormat:
+      type: string
+      enum: [xlsx, pdf]
+
+    PortalApartmentResponse:
+      type: object
+      required: [apartmentId, apartmentCode, floorNumber, apartmentType, area, apartmentStatus, householdId, householdCode, householdStartDate]
+      properties:
+        apartmentId: { type: integer, format: int64 }
+        apartmentCode: { type: string, maxLength: 20 }
+        floorNumber: { type: integer }
+        apartmentType: { $ref: '#/components/schemas/ApartmentType' }
+        area: { type: number, multipleOf: 0.01 }
+        apartmentStatus: { $ref: '#/components/schemas/ApartmentStatus' }
+        householdId: { type: integer, format: int64 }
+        householdCode: { type: string, maxLength: 30 }
+        householdStartDate: { type: string, format: date }
+        headResidentName: { type: string, nullable: true, maxLength: 150 }
+
+    PortalTemporaryStaysResponse:
+      type: object
+      required: [temporaryResidences, temporaryAbsences]
+      properties:
+        temporaryResidences:
+          type: array
+          items: { $ref: '#/components/schemas/TemporaryResidenceResponse' }
+        temporaryAbsences:
+          type: array
+          items: { $ref: '#/components/schemas/TemporaryAbsenceResponse' }
+
+    CreateNotificationRequest:
+      type: object
+      additionalProperties: false
+      required: [title, content]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        content: { type: string, minLength: 1, maxLength: 5000 }
+        targetUserIds:
+          type: array
+          nullable: true
+          description: Để trống hoặc null để gửi tới toàn bộ tài khoản USER đang ACTIVE liên kết hộ
+          items: { type: integer, format: int64, minimum: 1 }
+
+    BillingMonthlyNotificationRequest:
+      type: object
+      additionalProperties: false
+      required: [year, month]
+      properties:
+        year: { type: integer, minimum: 2000, maximum: 2100 }
+        month: { type: integer, minimum: 1, maximum: 12 }
+        title: { type: string, maxLength: 200, nullable: true }
+        content: { type: string, maxLength: 5000, nullable: true }
+
+    AdminNotificationResponse:
+      type: object
+      required: [id, title, content, type, recipientCount, readCount, createdByUserId, createdAt]
+      properties:
+        id: { type: integer, format: int64 }
+        title: { type: string, maxLength: 200 }
+        content: { type: string }
+        type: { $ref: '#/components/schemas/NotificationType' }
+        collectionPeriodId: { type: integer, format: int64, nullable: true }
+        recipientCount: { type: integer, format: int64 }
+        readCount: { type: integer, format: int64 }
+        createdByUserId: { type: integer, format: int64 }
+        createdAt: { type: string, format: date-time }
+
+    PortalNotificationResponse:
+      type: object
+      required: [id, notificationId, title, content, type, read, createdAt]
+      properties:
+        id: { type: integer, format: int64, description: ID dòng notification_recipients }
+        notificationId: { type: integer, format: int64 }
+        title: { type: string, maxLength: 200 }
+        content: { type: string }
+        type: { $ref: '#/components/schemas/NotificationType' }
+        collectionPeriodId: { type: integer, format: int64, nullable: true }
+        read: { type: boolean }
+        readAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+
+    PortalBillingSummaryResponse:
+      type: object
+      required: [totalUnpaid, totalOverdue, unpaidBillCount, unpaidInvoiceCount, totalPaidThisYear, totalContributed]
+      properties:
+        totalUnpaid: { type: number, multipleOf: 0.01 }
+        totalOverdue: { type: number, multipleOf: 0.01 }
+        unpaidBillCount: { type: integer, format: int64 }
+        unpaidInvoiceCount: { type: integer, format: int64 }
+        totalPaidThisYear: { type: number, multipleOf: 0.01 }
+        totalContributed: { type: number, multipleOf: 0.01 }
+
+    PortalContributionQrRequest:
+      type: object
+      additionalProperties: false
+      required: [amount]
+      properties:
+        amount: { type: number, multipleOf: 0.01, minimum: 1000 }
+        payerName: { type: string, maxLength: 150, nullable: true }
+        idempotencyKey: { type: string, maxLength: 64, nullable: true }
+
+    QrPaymentResponse:
+      type: object
+      required: [targetType, targetId, amount, paymentReferenceCode, qrCodeUrl, bankCode, accountNumber, status]
+      properties:
+        targetType: { type: string, enum: [BILL, INVOICE, CONTRIBUTION] }
+        targetId: { type: integer, format: int64 }
+        amount: { type: number, multipleOf: 0.01 }
+        paymentReferenceCode: { type: string, maxLength: 32, example: RF2026120001AB }
+        qrCodeUrl: { type: string, maxLength: 1000 }
+        bankCode: { type: string, maxLength: 50 }
+        accountNumber: { type: string, maxLength: 50 }
+        accountName: { type: string, maxLength: 150, nullable: true }
+        status: { type: string }
+
+    SePayWebhookPayload:
+      type: object
+      required: [id, transferType, transferAmount, accountNumber]
+      properties:
+        id: { type: integer, format: int64, description: Mã giao dịch duy nhất phía SePay }
+        gateway: { type: string, nullable: true }
+        transactionDate: { type: string, description: Thời điểm giao dịch dạng `YYYY-MM-DD HH:mm:ss` }
+        accountNumber: { type: string }
+        code: { type: string, nullable: true }
+        content: { type: string, nullable: true }
+        transferType: { type: string, enum: [in, out] }
+        transferAmount: { type: number, multipleOf: 0.01 }
+        referenceCode: { type: string, nullable: true }
+        description: { type: string, nullable: true }
+
+    SePayWebhookAckResponse:
+      type: object
+      required: [success]
+      properties:
+        success: { type: boolean, example: true }
+
+    BankTransactionResponse:
+      type: object
+      required: [id, provider, providerTransactionId, accountNumber, transferType, amount, transactionTime, status, createdAt]
+      properties:
+        id: { type: integer, format: int64 }
+        provider: { type: string, maxLength: 30 }
+        providerTransactionId: { type: string, maxLength: 100 }
+        bankReferenceCode: { type: string, maxLength: 100, nullable: true }
+        accountNumber: { type: string, maxLength: 50 }
+        transferType: { type: string, maxLength: 10 }
+        amount: { type: number, multipleOf: 0.01 }
+        content: { type: string, maxLength: 1000, nullable: true }
+        transactionTime: { type: string, format: date-time }
+        matchedReferenceCode: { type: string, maxLength: 32, nullable: true }
+        status: { $ref: '#/components/schemas/BankTransactionStatus' }
+        reviewNote: { type: string, maxLength: 500, nullable: true }
+        resolvedByUserId: { type: integer, format: int64, nullable: true }
+        resolvedAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+
+    ReconciliationResolveRequest:
+      type: object
+      additionalProperties: false
+      required: [targetType, targetId, reviewNote]
+      properties:
+        targetType: { type: string, enum: [BILL, INVOICE, CONTRIBUTION] }
+        targetId: { type: integer, format: int64, minimum: 1 }
+        reviewNote: { type: string, minLength: 1, maxLength: 500 }
+
+    ReconciliationIgnoreRequest:
+      type: object
+      additionalProperties: false
+      required: [reviewNote]
+      properties:
+        reviewNote: { type: string, minLength: 1, maxLength: 500 }
+
+    ApiPortalApartmentResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/PortalApartmentResponse' }
+
+    ApiPortalResidentListResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              type: array
+              items: { $ref: '#/components/schemas/ResidentResponse' }
+
+    ApiPortalVehicleListResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              type: array
+              items: { $ref: '#/components/schemas/VehicleResponse' }
+
+    ApiPortalTemporaryStaysResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/PortalTemporaryStaysResponse' }
+
+    ApiAdminNotificationResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/AdminNotificationResponse' }
+
+    ApiPageAdminNotificationResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [items, page, size, totalItems, totalPages]
+              properties:
+                items: { type: array, items: { $ref: '#/components/schemas/AdminNotificationResponse' } }
+                page: { type: integer }
+                size: { type: integer }
+                totalItems: { type: integer, format: int64 }
+                totalPages: { type: integer }
+
+    ApiPortalNotificationResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/PortalNotificationResponse' }
+
+    ApiPagePortalNotificationResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [items, page, size, totalItems, totalPages]
+              properties:
+                items: { type: array, items: { $ref: '#/components/schemas/PortalNotificationResponse' } }
+                page: { type: integer }
+                size: { type: integer }
+                totalItems: { type: integer, format: int64 }
+                totalPages: { type: integer }
+
+    ApiPortalBillingSummaryResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/PortalBillingSummaryResponse' }
+
+    ApiPortalPaymentListResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              type: array
+              items: { $ref: '#/components/schemas/PaymentReceiptResponse' }
+
+    ApiQrPaymentResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/QrPaymentResponse' }
+
+    ApiBankTransactionResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/BankTransactionResponse' }
+
+    ApiPageBankTransactionResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [items, page, size, totalItems, totalPages]
+              properties:
+                items: { type: array, items: { $ref: '#/components/schemas/BankTransactionResponse' } }
+                page: { type: integer }
+                size: { type: integer }
+                totalItems: { type: integer, format: int64 }
+                totalPages: { type: integer }
+
 paths:
   # =========================================================================
   # GROUP B: Auth, Profile, Admin Users, Audit, Apartments, Households, Residents, Vehicles
@@ -5949,3 +6267,489 @@ paths:
           $ref: '#/components/responses/NotFound404'
         '500':
           $ref: '#/components/responses/InternalError500'
+
+  # =========================================================================
+  # PHASE 2 — GROUP 1: Portal Residence & Notifications
+  # =========================================================================
+  /api/portal/apartment:
+    get:
+      tags: [Portal Residence]
+      operationId: getMyPortalApartment
+      summary: Xem thông tin căn hộ & hộ gia đình hiện tại của cư dân
+      description: Chỉ `USER` có liên kết hợp lệ qua `PortalContextService` (chống IDOR — không nhận ID từ client).
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thông tin căn hộ của cư dân, content: { application/json: { schema: { $ref: '#/components/schemas/ApiPortalApartmentResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+        '403': { $ref: '#/components/responses/Forbidden403' }
+
+  /api/portal/residents:
+    get:
+      tags: [Portal Residence]
+      operationId: listMyPortalResidents
+      summary: Danh sách nhân khẩu đang thuộc hộ của cư dân
+      description: Chỉ `USER` có liên kết hợp lệ qua `PortalContextService`.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Danh sách nhân khẩu trong hộ, content: { application/json: { schema: { $ref: '#/components/schemas/ApiPortalResidentListResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+        '403': { $ref: '#/components/responses/Forbidden403' }
+
+  /api/portal/vehicles:
+    get:
+      tags: [Portal Residence]
+      operationId: listMyPortalVehicles
+      summary: Danh sách phương tiện thuộc hộ của cư dân
+      description: Chỉ `USER` có liên kết hợp lệ qua `PortalContextService`.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Danh sách phương tiện của hộ, content: { application/json: { schema: { $ref: '#/components/schemas/ApiPortalVehicleListResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+        '403': { $ref: '#/components/responses/Forbidden403' }
+
+  /api/portal/temporary-stays:
+    get:
+      tags: [Portal Residence]
+      operationId: listMyPortalTemporaryStays
+      summary: Lịch sử tạm trú và tạm vắng trong hộ của cư dân
+      description: Chỉ `USER` có liên kết hợp lệ qua `PortalContextService`.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Danh sách tạm trú & tạm vắng của hộ, content: { application/json: { schema: { $ref: '#/components/schemas/ApiPortalTemporaryStaysResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+        '403': { $ref: '#/components/responses/Forbidden403' }
+
+  /api/admin/notifications:
+    get:
+      tags: [Notifications]
+      operationId: listAdminNotifications
+      summary: Danh sách thông báo đã gửi (Admin)
+      description: Chỉ `ADMIN` (2 lớp bảo vệ).
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+        - name: type
+          in: query
+          schema: { $ref: '#/components/schemas/NotificationType' }
+      responses:
+        '200': { description: Danh sách thông báo phân trang, content: { application/json: { schema: { $ref: '#/components/schemas/ApiPageAdminNotificationResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+        '403': { $ref: '#/components/responses/Forbidden403' }
+    post:
+      tags: [Notifications]
+      operationId: createAdminNotification
+      summary: Gửi thông báo chung trong hệ thống tới cư dân
+      description: Chỉ `ADMIN`. Tạo `Notification` (`GENERAL`) và fan-out `NotificationRecipient` tới danh sách người nhận.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CreateNotificationRequest' } } }
+      responses:
+        '201': { description: Gửi thông báo thành công, content: { application/json: { schema: { $ref: '#/components/schemas/ApiAdminNotificationResponse' } } } }
+        '400': { $ref: '#/components/responses/BadRequest400' }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+        '403': { $ref: '#/components/responses/Forbidden403' }
+
+  /api/admin/notifications/billing-monthly:
+    post:
+      tags: [Notifications]
+      operationId: sendBillingMonthlyNotification
+      summary: Gửi thông báo thu phí hằng tháng cho các hộ có khoản thu trong kỳ
+      description: Chỉ `ADMIN`. Gắn `type = BILLING_MONTHLY` và `collectionPeriodId` của kỳ tương ứng.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/BillingMonthlyNotificationRequest' } } }
+      responses:
+        '201': { description: Gửi thông báo thu phí tháng thành công, content: { application/json: { schema: { $ref: '#/components/schemas/ApiAdminNotificationResponse' } } } }
+        '400': { $ref: '#/components/responses/BadRequest400' }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+        '403': { $ref: '#/components/responses/Forbidden403' }
+        '404': { $ref: '#/components/responses/NotFound404' }
+
+  /api/portal/notifications:
+    get:
+      tags: [Notifications]
+      operationId: listMyPortalNotifications
+      summary: Hộp thư thông báo của cư dân hiện tại
+      description: Chỉ `USER` có liên kết hợp lệ qua `PortalContextService`.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+        - name: unreadOnly
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        '200': { description: Danh sách thông báo của cư dân, content: { application/json: { schema: { $ref: '#/components/schemas/ApiPagePortalNotificationResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+        '403': { $ref: '#/components/responses/Forbidden403' }
+
+  /api/portal/notifications/{id}/read:
+    patch:
+      tags: [Notifications]
+      operationId: markMyPortalNotificationRead
+      summary: Đánh dấu đã đọc một thông báo của cư dân
+      description: Chỉ `USER`. Trả `404` nếu `id` không thuộc về người gọi.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200': { description: Đã đánh dấu đọc, content: { application/json: { schema: { $ref: '#/components/schemas/ApiPortalNotificationResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+        '403': { $ref: '#/components/responses/Forbidden403' }
+        '404': { $ref: '#/components/responses/NotFound404' }
+
+  # =========================================================================
+  # PHASE 2 — GROUP 2: Portal Finance, SePay QR & Reconciliation, Reports Export
+  # =========================================================================
+  /api/portal/billing-summary:
+    get:
+      tags: [Portal Finance]
+      operationId: getMyPortalBillingSummary
+      summary: Tổng quan công nợ, khoản quá hạn và tổng đã nộp của hộ
+      description: Chỉ `USER` có liên kết hợp lệ qua `PortalContextService`.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Số liệu tổng quan tài chính của hộ, content: { application/json: { schema: { $ref: '#/components/schemas/ApiPortalBillingSummaryResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+        '403': { $ref: '#/components/responses/Forbidden403' }
+
+  /api/portal/bills:
+    get:
+      tags: [Portal Finance]
+      operationId: listMyPortalBills
+      summary: Danh sách khoản thu (Bill) thuộc hộ hiện tại của cư dân
+      description: Chỉ `USER`. Chỉ trả `Bill` thuộc `PortalContext.householdId`.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/BillStatus' }
+        - name: year
+          in: query
+          schema: { type: integer, minimum: 2000, maximum: 2100 }
+        - name: month
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 12 }
+      responses:
+        '200': { description: Danh sách Bill của hộ, content: { application/json: { schema: { $ref: '#/components/schemas/ApiPageBillResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+        '403': { $ref: '#/components/responses/Forbidden403' }
+
+  /api/portal/bills/{id}:
+    get:
+      tags: [Portal Finance]
+      operationId: getMyPortalBillById
+      summary: Xem chi tiết một khoản thu (Bill) của hộ
+      description: Chỉ `USER`. Trả `404` nếu `Bill` không thuộc `PortalContext.householdId`.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200': { description: Chi tiết khoản thu, content: { application/json: { schema: { $ref: '#/components/schemas/ApiBillResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+        '403': { $ref: '#/components/responses/Forbidden403' }
+        '404': { $ref: '#/components/responses/NotFound404' }
+
+  /api/portal/invoices:
+    get:
+      tags: [Portal Finance]
+      operationId: listMyPortalInvoices
+      summary: Danh sách hóa đơn tổng (Invoice) thuộc hộ hiện tại của cư dân
+      description: Chỉ `USER`. Chỉ trả `Invoice` thuộc `PortalContext.householdId`.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Danh sách hóa đơn tổng của hộ, content: { application/json: { schema: { $ref: '#/components/schemas/ApiInvoiceListResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+        '403': { $ref: '#/components/responses/Forbidden403' }
+
+  /api/portal/invoices/{id}:
+    get:
+      tags: [Portal Finance]
+      operationId: getMyPortalInvoiceById
+      summary: Xem chi tiết một hóa đơn tổng (Invoice) của hộ
+      description: Chỉ `USER`. Trả `404` nếu `Invoice` không thuộc `PortalContext.householdId`.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200': { description: Chi tiết hóa đơn tổng, content: { application/json: { schema: { $ref: '#/components/schemas/ApiInvoiceDetailResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+        '403': { $ref: '#/components/responses/Forbidden403' }
+        '404': { $ref: '#/components/responses/NotFound404' }
+
+  /api/portal/payments:
+    get:
+      tags: [Portal Finance]
+      operationId: listMyPortalPayments
+      summary: Lịch sử thanh toán của hộ hiện tại
+      description: Chỉ `USER`. Chỉ trả các `Payment` gắn với `Bill`/`Invoice`/`ResidentContribution` của `PortalContext.householdId`.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Lịch sử biên nhận thanh toán của hộ, content: { application/json: { schema: { $ref: '#/components/schemas/ApiPortalPaymentListResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+        '403': { $ref: '#/components/responses/Forbidden403' }
+
+  /api/portal/contributions:
+    get:
+      tags: [Portal Finance]
+      operationId: listPortalActiveContributions
+      summary: Danh sách đợt đóng góp tự nguyện đang mở cho cư dân
+      description: Chỉ `USER` có liên kết hợp lệ qua `PortalContextService`.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Danh sách đợt đóng góp tự nguyện, content: { application/json: { schema: { $ref: '#/components/schemas/ApiContributionListResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+        '403': { $ref: '#/components/responses/Forbidden403' }
+
+  /api/portal/my-contributions:
+    get:
+      tags: [Portal Finance]
+      operationId: listMyPortalContributions
+      summary: Lịch sử đóng góp tự nguyện của hộ hiện tại
+      description: Chỉ `USER`. Chỉ trả bản ghi thuộc `PortalContext.householdId`.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Lịch sử đóng góp của hộ, content: { application/json: { schema: { $ref: '#/components/schemas/ApiContributionRecordListResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+        '403': { $ref: '#/components/responses/Forbidden403' }
+
+  /api/portal/bills/{id}/qr:
+    post:
+      tags: [SePay & Reconciliation]
+      operationId: generatePortalBillQr
+      summary: Sinh/lấy mã QR chuyển khoản SePay cho khoản thu lẻ (Bill UNPAID)
+      description: Chỉ `USER` sở hữu `Bill`. Giữ nguyên `paymentReferenceCode` nếu đã cấp (SPEC 4.5); chặn `409` nếu `Bill` thuộc `Invoice` active hoặc không `UNPAID`.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200': { description: Thông tin QR chuyển khoản, content: { application/json: { schema: { $ref: '#/components/schemas/ApiQrPaymentResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+        '403': { $ref: '#/components/responses/Forbidden403' }
+        '404': { $ref: '#/components/responses/NotFound404' }
+        '409': { $ref: '#/components/responses/Conflict409' }
+
+  /api/portal/invoices/{id}/qr:
+    post:
+      tags: [SePay & Reconciliation]
+      operationId: generatePortalInvoiceQr
+      summary: Sinh/lấy mã QR chuyển khoản SePay cho hóa đơn tổng (Invoice UNPAID)
+      description: Chỉ `USER` sở hữu `Invoice`. Dùng lại `paymentReferenceCode` (`RF...`) sẵn có trên `Invoice`.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200': { description: Thông tin QR chuyển khoản hóa đơn, content: { application/json: { schema: { $ref: '#/components/schemas/ApiQrPaymentResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+        '403': { $ref: '#/components/responses/Forbidden403' }
+        '404': { $ref: '#/components/responses/NotFound404' }
+        '409': { $ref: '#/components/responses/Conflict409' }
+
+  /api/portal/contributions/{id}/qr:
+    post:
+      tags: [SePay & Reconciliation]
+      operationId: generatePortalContributionQr
+      summary: Tạo khoản đóng góp PENDING và sinh mã QR chuyển khoản SePay cho đợt đóng góp ACTIVE
+      description: Chỉ `USER`. Tạo `ResidentContribution` `PENDING` + mã `RF...` + `qrCodeUrl`; chỉ chuyển `PAID` và cộng `currentAmount` khi webhook SePay khớp tiền.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PortalContributionQrRequest' } } }
+      responses:
+        '201': { description: Tạo khoản đóng góp PENDING và sinh QR thành công, content: { application/json: { schema: { $ref: '#/components/schemas/ApiQrPaymentResponse' } } } }
+        '400': { $ref: '#/components/responses/BadRequest400' }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+        '403': { $ref: '#/components/responses/Forbidden403' }
+        '404': { $ref: '#/components/responses/NotFound404' }
+
+  /api/webhooks/sepay:
+    post:
+      tags: [SePay & Reconciliation]
+      operationId: receiveSePayWebhook
+      summary: Nhận webhook giao dịch ngân hàng từ SePay
+      description: |
+        Bảo vệ bằng `SePayWebhookAuthFilter` (`Authorization: Apikey <SEPAY_WEBHOOK_API_KEY>`, so sánh constant-time).
+        Idempotent theo `UNIQUE (provider, provider_transaction_id)`. Khớp chính xác mã `RF...` + số tiền + tài khoản nhận thì tự gạch nợ (`MATCHED`); ngược lại lưu `NEEDS_REVIEW`.
+        Ngoại lệ format response theo SPEC 2.4: trả `{"success": true}`.
+      security: [{ sepayApiKey: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SePayWebhookPayload' } } }
+      responses:
+        '200': { description: Đã tiếp nhận giao dịch (hoặc trùng giao dịch đã lưu), content: { application/json: { schema: { $ref: '#/components/schemas/SePayWebhookAckResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+
+  /api/admin/reconciliation/transactions:
+    get:
+      tags: [SePay & Reconciliation]
+      operationId: listBankTransactions
+      summary: Tra cứu giao dịch ngân hàng từ SePay để đối soát
+      description: Chỉ `ADMIN` (2 lớp bảo vệ).
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/BankTransactionStatus' }
+        - name: fromDate
+          in: query
+          schema: { type: string, format: date }
+        - name: toDate
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        '200': { description: Danh sách giao dịch đối soát, content: { application/json: { schema: { $ref: '#/components/schemas/ApiPageBankTransactionResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+        '403': { $ref: '#/components/responses/Forbidden403' }
+
+  /api/admin/reconciliation/transactions/{id}/resolve:
+    post:
+      tags: [SePay & Reconciliation]
+      operationId: resolveBankTransaction
+      summary: Đối soát thủ công giao dịch NEEDS_REVIEW sang một Bill/Invoice/ResidentContribution
+      description: Chỉ `ADMIN`. Chuyển `NEEDS_REVIEW` → `RESOLVED`, tạo `Payment` (`SEPAY`), cập nhật `PAID` và ghi `AuditLog` trong 1 transaction.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ReconciliationResolveRequest' } } }
+      responses:
+        '200': { description: Đối soát thành công, content: { application/json: { schema: { $ref: '#/components/schemas/ApiBankTransactionResponse' } } } }
+        '400': { $ref: '#/components/responses/BadRequest400' }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+        '403': { $ref: '#/components/responses/Forbidden403' }
+        '404': { $ref: '#/components/responses/NotFound404' }
+        '409': { $ref: '#/components/responses/Conflict409' }
+
+  /api/admin/reconciliation/transactions/{id}/ignore:
+    post:
+      tags: [SePay & Reconciliation]
+      operationId: ignoreBankTransaction
+      summary: Bỏ qua giao dịch NEEDS_REVIEW không liên quan thu phí
+      description: Chỉ `ADMIN`. Chuyển `NEEDS_REVIEW` → `IGNORED`, lưu lý do và ghi `AuditLog`.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ReconciliationIgnoreRequest' } } }
+      responses:
+        '200': { description: Đã đánh dấu bỏ qua giao dịch, content: { application/json: { schema: { $ref: '#/components/schemas/ApiBankTransactionResponse' } } } }
+        '400': { $ref: '#/components/responses/BadRequest400' }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+        '403': { $ref: '#/components/responses/Forbidden403' }
+        '404': { $ref: '#/components/responses/NotFound404' }
+        '409': { $ref: '#/components/responses/Conflict409' }
+
+  /api/admin/reports/residents:
+    get:
+      tags: [Reports Export]
+      operationId: exportResidentsReport
+      summary: Xuất danh sách nhân khẩu ra Excel (.xlsx) hoặc PDF (.pdf) tiếng Việt
+      description: Chỉ `ADMIN`. Ghi `AuditLog` thao tác xuất dữ liệu (SPEC 4.7).
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: format
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/ReportFormat' }
+        - name: householdId
+          in: query
+          schema: { type: integer, format: int64, minimum: 1 }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/ResidentStatus' }
+      responses:
+        '200':
+          description: File báo cáo nhị phân (.xlsx hoặc .pdf)
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: { schema: { type: string, format: binary } }
+            application/pdf: { schema: { type: string, format: binary } }
+        '400': { $ref: '#/components/responses/BadRequest400' }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+        '403': { $ref: '#/components/responses/Forbidden403' }
+
+  /api/admin/reports/temporary-stays:
+    get:
+      tags: [Reports Export]
+      operationId: exportTemporaryStaysReport
+      summary: Xuất danh sách tạm trú / tạm vắng ra Excel (.xlsx) hoặc PDF (.pdf)
+      description: Chỉ `ADMIN`. Ghi `AuditLog` thao tác xuất dữ liệu.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: format
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/ReportFormat' }
+        - name: fromDate
+          in: query
+          schema: { type: string, format: date }
+        - name: toDate
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: File báo cáo nhị phân (.xlsx hoặc .pdf)
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: { schema: { type: string, format: binary } }
+            application/pdf: { schema: { type: string, format: binary } }
+        '400': { $ref: '#/components/responses/BadRequest400' }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+        '403': { $ref: '#/components/responses/Forbidden403' }
+
+  /api/admin/reports/invoices/{id}/receipt:
+    get:
+      tags: [Reports Export]
+      operationId: exportInvoiceReceipt
+      summary: Xuất phiếu thu / hóa đơn tổng ra Excel (.xlsx) hoặc PDF (.pdf)
+      description: Chỉ `ADMIN`. Ghi `AuditLog` thao tác xuất dữ liệu.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+        - name: format
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/ReportFormat' }
+      responses:
+        '200':
+          description: File biên nhận hóa đơn (.xlsx hoặc .pdf)
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: { schema: { type: string, format: binary } }
+            application/pdf: { schema: { type: string, format: binary } }
+        '400': { $ref: '#/components/responses/BadRequest400' }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+        '403': { $ref: '#/components/responses/Forbidden403' }
+        '404': { $ref: '#/components/responses/NotFound404' }
+
+  /api/admin/reports/contributions/{id}/ledger:
+    get:
+      tags: [Reports Export]
+      operationId: exportContributionLedger
+      summary: Xuất sổ thu quỹ tự nguyện của một đợt ra Excel (.xlsx) hoặc PDF (.pdf)
+      description: Chỉ `ADMIN`. Chỉ xuất các khoản `PAID`; ghi `AuditLog`.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+        - name: format
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/ReportFormat' }
+      responses:
+        '200':
+          description: File sổ thu quỹ tự nguyện (.xlsx hoặc .pdf)
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: { schema: { type: string, format: binary } }
+            application/pdf: { schema: { type: string, format: binary } }
+        '400': { $ref: '#/components/responses/BadRequest400' }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+        '403': { $ref: '#/components/responses/Forbidden403' }
+        '404': { $ref: '#/components/responses/NotFound404' }

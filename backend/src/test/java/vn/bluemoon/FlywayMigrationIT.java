@@ -43,11 +43,15 @@ class FlywayMigrationIT extends AbstractIntegrationTest {
             "audit_logs"
     );
 
-    private static final List<String> FORBIDDEN_PHASE2_3_TABLES = List.of(
-            "parking_slots",
-            "parking_assignments",
+    private static final List<String> EXPECTED_PHASE2_TABLES = List.of(
             "bank_transactions",
             "notifications",
+            "notification_recipients"
+    );
+
+    private static final List<String> FORBIDDEN_PHASE3_TABLES = List.of(
+            "parking_slots",
+            "parking_assignments",
             "complaints",
             "password_reset_otps"
     );
@@ -78,9 +82,11 @@ class FlywayMigrationIT extends AbstractIntegrationTest {
                 .doesNotThrowAnyException();
 
         MigrationInfo[] applied = flyway.info().applied();
-        assertThat(applied).hasSize(1);
+        assertThat(applied).hasSize(2);
         assertThat(applied[0].getVersion().getVersion()).isEqualTo("1");
         assertThat(applied[0].getState()).isEqualTo(MigrationState.SUCCESS);
+        assertThat(applied[1].getVersion().getVersion()).isEqualTo("2");
+        assertThat(applied[1].getState()).isEqualTo(MigrationState.SUCCESS);
 
         List<String> tables = jdbcTemplate.queryForList(
                         """
@@ -97,10 +103,11 @@ class FlywayMigrationIT extends AbstractIntegrationTest {
                 .toList();
 
         assertThat(tables)
-                .hasSize(21)
-                .containsExactlyInAnyOrderElementsOf(EXPECTED_PHASE1_TABLES);
+                .hasSize(24)
+                .containsAll(EXPECTED_PHASE1_TABLES)
+                .containsAll(EXPECTED_PHASE2_TABLES);
 
-        for (String forbiddenTable : FORBIDDEN_PHASE2_3_TABLES) {
+        for (String forbiddenTable : FORBIDDEN_PHASE3_TABLES) {
             assertThat(tables).doesNotContain(forbiddenTable);
         }
     }

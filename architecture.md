@@ -100,6 +100,8 @@ Không sửa migration đã merge vào `dev`; thay đổi schema luôn là file 
 | `com.github.ben-manes.caffeine:caffeine` (rate limit in-memory) | Theo parent (`3.2.4`) |
 | `jjwt-api`, `jjwt-impl`, `jjwt-jackson` | `0.12.7` |
 | `springdoc-openapi-starter-webmvc-ui` | `2.8.17` (tương thích Spring Boot 3.5; không dùng nhánh 3.x) |
+| `org.apache.poi:poi-ooxml` (xuất Excel `.xlsx` Phase 2) | `5.4.1` |
+| `com.github.librepdf:openpdf` (xuất PDF tiếng Việt Phase 2) | `2.0.3` |
 | *Test:* `spring-boot-starter-test`, `spring-security-test`, `spring-boot-testcontainers`, Testcontainers `junit-jupiter` và `mysql` | Theo parent (`spring-boot-starter-test` / `spring-boot-testcontainers` `3.5.16`, `spring-security-test` `6.5.11`, Testcontainers `1.21.4`) |
 
 "Theo parent" nghĩa là không ghi `<version>`. Lombok: không dùng `@Data`, `@ToString`, `@EqualsAndHashCode` trên Entity.

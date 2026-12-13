@@ -45,6 +45,14 @@ app:
   billing:
     due-day: 15
     startup-catchup-enabled: true
+  # Phase 2 SePay. Real values come only from environment variables; blank = feature disabled
+  # (webhook is then fail-closed with 401). enabled=true makes startup fail on missing values.
+  sepay:
+    enabled: ${SEPAY_ENABLED:false}
+    webhook-api-key: ${SEPAY_WEBHOOK_API_KEY:}
+    bank-code: ${SEPAY_BANK_CODE:}
+    account-number: ${SEPAY_ACCOUNT_NUMBER:}
+    account-name: ${SEPAY_ACCOUNT_NAME:}
   bootstrap-admin:
     username: ${BOOTSTRAP_ADMIN_USERNAME:}
     password: ${BOOTSTRAP_ADMIN_PASSWORD:}
