@@ -18,6 +18,18 @@ public interface TemporaryAbsenceRepository extends JpaRepository<TemporaryAbsen
     List<TemporaryAbsence> findAllByResidentIdOrderByFromDateDescIdDesc(Long residentId);
 
     @Query("""
+            SELECT ta FROM TemporaryAbsence ta
+            JOIN FETCH ta.resident r
+            JOIN FETCH r.household h
+            JOIN FETCH h.apartment a
+            WHERE h.id = :householdId
+              AND r.deleted = false
+            ORDER BY ta.fromDate DESC, ta.id DESC
+            """)
+    List<TemporaryAbsence> findAllWithDetailsByHouseholdIdOrderByFromDateDescIdDesc(
+            @Param("householdId") Long householdId);
+
+    @Query("""
             SELECT CASE WHEN COUNT(ta) > 0 THEN true ELSE false END
             FROM TemporaryAbsence ta
             WHERE ta.resident.id = :residentId

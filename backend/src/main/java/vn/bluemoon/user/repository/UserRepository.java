@@ -1,6 +1,7 @@
 package vn.bluemoon.user.repository;
 
 import jakarta.persistence.LockModeType;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -94,4 +95,46 @@ public interface UserRepository extends JpaRepository<User, Long> {
     List<User> findAllByRoleAndStatusForUpdateOrderByIdAsc(
             @Param("role") UserRole role,
             @Param("status") UserStatus status);
+
+    @Query("""
+            SELECT u.id FROM User u
+            JOIN u.resident r
+            JOIN r.household h
+            JOIN h.apartment a
+            WHERE u.role = vn.bluemoon.user.entity.UserRole.USER
+              AND u.status = vn.bluemoon.user.entity.UserStatus.ACTIVE
+              AND r.deleted = false
+              AND r.status = vn.bluemoon.resident.entity.ResidentStatus.ACTIVE
+              AND h.deleted = false
+              AND h.status = vn.bluemoon.household.entity.HouseholdStatus.ACTIVE
+              AND a.deleted = false
+            ORDER BY u.id ASC
+            """)
+    List<Long> findAllActiveLinkedPortalUserIds();
+
+    @Query("""
+            SELECT u.id FROM User u
+            WHERE u.id IN :ids
+              AND u.role = vn.bluemoon.user.entity.UserRole.USER
+              AND u.status = vn.bluemoon.user.entity.UserStatus.ACTIVE
+            ORDER BY u.id ASC
+            """)
+    List<Long> findActiveUserIdsByIdIn(@Param("ids") Collection<Long> ids);
+
+    @Query("""
+            SELECT DISTINCT u.id FROM User u
+            JOIN u.resident r
+            JOIN r.household h
+            JOIN h.apartment a
+            WHERE u.role = vn.bluemoon.user.entity.UserRole.USER
+              AND u.status = vn.bluemoon.user.entity.UserStatus.ACTIVE
+              AND r.deleted = false
+              AND r.status = vn.bluemoon.resident.entity.ResidentStatus.ACTIVE
+              AND h.deleted = false
+              AND h.status = vn.bluemoon.household.entity.HouseholdStatus.ACTIVE
+              AND a.deleted = false
+              AND h.id IN :householdIds
+            ORDER BY u.id ASC
+            """)
+    List<Long> findActivePortalUserIdsByHouseholdIdIn(@Param("householdIds") Collection<Long> householdIds);
 }

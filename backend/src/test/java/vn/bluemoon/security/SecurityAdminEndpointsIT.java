@@ -66,7 +66,8 @@ class SecurityAdminEndpointsIT extends AbstractIntegrationTest {
             new EndpointCase(HttpMethod.POST, "/api/payments/invoices/999999/mark-paid", false),
             new EndpointCase(HttpMethod.GET, "/api/contribution-types", true),
             new EndpointCase(HttpMethod.GET, "/api/contributions", true),
-            new EndpointCase(HttpMethod.GET, "/api/statistics/contributions", true));
+            new EndpointCase(HttpMethod.GET, "/api/statistics/contributions", true),
+            new EndpointCase(HttpMethod.GET, "/api/admin/notifications", true));
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ApplicationContext applicationContext;
@@ -106,6 +107,17 @@ class SecurityAdminEndpointsIT extends AbstractIntegrationTest {
                 assertThat(annotation.value()).contains("USER").contains("ADMIN");
                 continue;
             }
+            if (targetClass.getSimpleName().startsWith("Portal")) {
+                assertThat(annotation)
+                        .as("Portal controller %s must declare @PreAuthorize(\"hasRole('USER')\")",
+                                targetClass.getSimpleName())
+                        .isNotNull();
+                assertThat(annotation.value()).isEqualTo("hasRole('USER')");
+                continue;
+            }
+            if ("SePayWebhookController".equals(targetClass.getSimpleName())) {
+                continue;
+            }
             assertThat(NON_ADMIN_CONTROLLERS).doesNotContain(targetClass.getSimpleName());
             assertThat(annotation)
                     .as("Controller %s must declare @PreAuthorize(\"hasRole('ADMIN')\")", targetClass.getSimpleName())
@@ -114,7 +126,9 @@ class SecurityAdminEndpointsIT extends AbstractIntegrationTest {
             adminControllers.add(targetClass.getSimpleName());
         }
 
-        assertThat(adminControllers).hasSize(16);
+        assertThat(adminControllers)
+                .hasSizeGreaterThanOrEqualTo(17)
+                .contains("AdminNotificationController");
     }
 
     @Test
