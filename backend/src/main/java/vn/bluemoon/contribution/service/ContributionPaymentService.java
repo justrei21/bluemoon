@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.bluemoon.audit.service.AuditLogService;
 import vn.bluemoon.common.exception.BusinessRuleException;
 import vn.bluemoon.common.exception.ResourceNotFoundException;
+import vn.bluemoon.config.AppClockConfig;
 import vn.bluemoon.contribution.dto.ContributionRecordResponse;
 import vn.bluemoon.contribution.dto.RecordContributionRequest;
 import vn.bluemoon.contribution.entity.Contribution;
@@ -68,24 +69,26 @@ public class ContributionPaymentService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public ContributionRecordResponse record(Long contributionId, RecordContributionRequest req,
                                               Long actorId) {
-        // Idempotency: return existing if same key
-        Optional<ResidentContribution> existing = rcRepo.findByIdempotencyKey(req.idempotencyKey());
-        if (existing.isPresent()) {
-            ResidentContribution rc = existing.get();
-            if (!rc.getContribution().getId().equals(contributionId)) {
-                throw new BusinessRuleException("Idempotency key đã dùng cho đợt khác");
-            }
-            return ContributionRecordResponse.from(rc);
+        // Fast-path idempotency check before locking
+        Optional<ResidentContribution> existingBeforeLock = rcRepo.findByIdempotencyKey(req.idempotencyKey());
+        if (existingBeforeLock.isPresent()) {
+            return verifyAndReturnExisting(existingBeforeLock.get(), contributionId);
         }
 
         // Lock the contribution (via Contribution.id, NOT ResidentContribution.id)
         Contribution contribution = contributionRepo.findByIdForUpdate(contributionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Đợt đóng góp không tồn tại: " + contributionId));
 
+        // Re-check idempotency after acquiring PESSIMISTIC_WRITE lock (READ_COMMITTED prevents duplicate insert race)
+        Optional<ResidentContribution> existingAfterLock = rcRepo.findByIdempotencyKey(req.idempotencyKey());
+        if (existingAfterLock.isPresent()) {
+            return verifyAndReturnExisting(existingAfterLock.get(), contributionId);
+        }
+
         if (contribution.getStatus() != ContributionStatus.ACTIVE) {
             throw new BusinessRuleException("Đợt đóng góp không còn ACTIVE");
         }
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(AppClockConfig.BUSINESS_ZONE);
         if (today.isBefore(contribution.getStartDate()) || today.isAfter(contribution.getEndDate())) {
             throw new BusinessRuleException("Ngày nộp nằm ngoài thời gian đợt đóng góp");
         }
@@ -128,6 +131,13 @@ public class ContributionPaymentService {
         auditLogService.log(userRepo.findById(actorId).orElse(null),
                 "CONTRIBUTION_RECORD", "resident_contributions", rc.getId(),
                 Map.of("amount", req.amount().toPlainString(), "status", "PAID"));
+        return ContributionRecordResponse.from(rc);
+    }
+
+    private ContributionRecordResponse verifyAndReturnExisting(ResidentContribution rc, Long contributionId) {
+        if (!rc.getContribution().getId().equals(contributionId)) {
+            throw new BusinessRuleException("Idempotency key đã dùng cho đợt khác");
+        }
         return ContributionRecordResponse.from(rc);
     }
 }

@@ -2131,7 +2131,6 @@ components:
       required:
         - householdId
         - billIds
-        - dueDate
       properties:
         householdId:
           type: integer
@@ -2144,9 +2143,17 @@ components:
             type: integer
             format: int64
             minimum: 1
-        dueDate:
+
+    InvoiceCancelRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - cancelReason
+      properties:
+        cancelReason:
           type: string
-          format: date
+          minLength: 1
+          maxLength: 500
 
     InvoiceItemResponse:
       type: object
@@ -2341,27 +2348,21 @@ components:
           type: string
           minLength: 1
           maxLength: 150
-        paidAt:
-          type: string
-          format: date-time
-          nullable: true
-          description: Nếu bỏ trống thì server lấy thời điểm hiện tại theo Clock
         note:
           type: string
           maxLength: 500
           nullable: true
 
-    PaymentResponse:
+    PaymentReceiptResponse:
       type: object
       required:
-        - id
-        - amount
-        - method
+        - paymentId
         - payerName
+        - method
+        - amount
         - paidAt
-        - createdAt
       properties:
-        id:
+        paymentId:
           type: integer
           format: int64
         invoiceId:
@@ -2372,28 +2373,16 @@ components:
           type: integer
           format: int64
           nullable: true
-        residentContributionId:
-          type: integer
-          format: int64
-          nullable: true
-        collectedByUserId:
-          type: integer
-          format: int64
-          nullable: true
-        collectedByUsername:
+        payerName:
           type: string
-          nullable: true
-          maxLength: 50
+          maxLength: 150
+        method:
+          $ref: '#/components/schemas/PaymentMethod'
         amount:
           type: number
           multipleOf: 0.01
           minimum: 0
           exclusiveMinimum: true
-        method:
-          $ref: '#/components/schemas/PaymentMethod'
-        payerName:
-          type: string
-          maxLength: 150
         paidAt:
           type: string
           format: date-time
@@ -2401,12 +2390,13 @@ components:
           type: string
           nullable: true
           maxLength: 500
-        createdAt:
+        collectedByName:
           type: string
-          format: date-time
+          nullable: true
+          maxLength: 150
 
     # ===== Group A: Contribution & Statistics Schemas =====
-    CreateContributionTypeRequest:
+    ContributionTypeRequest:
       type: object
       additionalProperties: false
       required:
@@ -2420,27 +2410,6 @@ components:
           type: string
           maxLength: 1000
           nullable: true
-        active:
-          type: boolean
-          default: true
-
-    UpdateContributionTypeRequest:
-      type: object
-      additionalProperties: false
-      required:
-        - name
-        - active
-      properties:
-        name:
-          type: string
-          minLength: 1
-          maxLength: 150
-        description:
-          type: string
-          maxLength: 1000
-          nullable: true
-        active:
-          type: boolean
 
     ContributionTypeResponse:
       type: object
@@ -2448,7 +2417,6 @@ components:
         - id
         - name
         - active
-        - deleted
         - createdAt
         - updatedAt
       properties:
@@ -2463,8 +2431,6 @@ components:
           nullable: true
           maxLength: 1000
         active:
-          type: boolean
-        deleted:
           type: boolean
         createdAt:
           type: string
@@ -2586,7 +2552,7 @@ components:
         - householdId
         - amount
         - payerName
-        - method
+        - idempotencyKey
       properties:
         householdId:
           type: integer
@@ -2600,63 +2566,28 @@ components:
         amount:
           type: number
           multipleOf: 0.01
-          minimum: 0
-          exclusiveMinimum: true
+          minimum: 0.01
           example: 500000.00
         payerName:
           type: string
           minLength: 1
           maxLength: 150
-        method:
-          $ref: '#/components/schemas/PaymentMethod'
-        paidAt:
-          type: string
-          format: date-time
-          nullable: true
-        note:
-          type: string
-          maxLength: 500
-          nullable: true
         idempotencyKey:
           type: string
+          minLength: 1
           maxLength: 64
-          nullable: true
-          description: Khóa chống gửi trùng từ client; nếu trùng key với cùng payload sẽ trả bản ghi đã tạo
+          description: Khóa chống gửi trùng từ client; trùng key cùng đợt sẽ trả bản ghi đã tạo
 
-    SetContributionPaidRequest:
-      type: object
-      additionalProperties: false
-      required:
-        - method
-      properties:
-        method:
-          $ref: '#/components/schemas/PaymentMethod'
-        payerName:
-          type: string
-          maxLength: 150
-          nullable: true
-        paidAt:
-          type: string
-          format: date-time
-          nullable: true
-        note:
-          type: string
-          maxLength: 500
-          nullable: true
-
-    ResidentContributionResponse:
+    ContributionRecordResponse:
       type: object
       required:
         - id
         - contributionId
-        - contributionTitle
         - householdId
-        - apartmentCode
         - amount
         - payerName
         - status
         - createdAt
-        - updatedAt
       properties:
         id:
           type: integer
@@ -2664,18 +2595,9 @@ components:
         contributionId:
           type: integer
           format: int64
-        contributionTitle:
-          type: string
-          maxLength: 200
         householdId:
           type: integer
           format: int64
-        householdCode:
-          type: string
-          maxLength: 30
-        apartmentCode:
-          type: string
-          maxLength: 20
         residentId:
           type: integer
           format: int64
@@ -2683,8 +2605,7 @@ components:
         amount:
           type: number
           multipleOf: 0.01
-          minimum: 0
-          exclusiveMinimum: true
+          minimum: 0.01
         payerName:
           type: string
           maxLength: 150
@@ -2694,131 +2615,28 @@ components:
           type: string
           maxLength: 32
           nullable: true
-        qrCodeUrl:
-          type: string
-          maxLength: 1000
-          nullable: true
-        idempotencyKey:
-          type: string
-          maxLength: 64
-          nullable: true
         createdAt:
           type: string
           format: date-time
-        updatedAt:
-          type: string
-          format: date-time
 
-    FeeStatisticsRowResponse:
+    BillingStatisticsResponse:
       type: object
       required:
-        - apartmentId
-        - apartmentCode
-        - householdId
-        - feeTypeCode
-        - receivableAmount
-        - collectedAmount
-        - remainingAmount
-        - overdueAmount
-      properties:
-        apartmentId:
-          type: integer
-          format: int64
-        apartmentCode:
-          type: string
-          maxLength: 20
-        householdId:
-          type: integer
-          format: int64
-        householdCode:
-          type: string
-          maxLength: 30
-        feeTypeCode:
-          $ref: '#/components/schemas/FeeTypeCode'
-        receivableAmount:
-          type: number
-          multipleOf: 0.01
-          minimum: 0
-        collectedAmount:
-          type: number
-          multipleOf: 0.01
-          minimum: 0
-        remainingAmount:
-          type: number
-          multipleOf: 0.01
-          minimum: 0
-        overdueAmount:
-          type: number
-          multipleOf: 0.01
-          minimum: 0
-
-    ContributionStatisticsRowResponse:
-      type: object
-      required:
-        - contributionId
-        - contributionTitle
-        - contributionTypeName
-        - status
-        - currentAmount
-        - contributionCount
-        - participatingHouseholdCount
-      properties:
-        contributionId:
-          type: integer
-          format: int64
-        contributionTitle:
-          type: string
-          maxLength: 200
-        contributionTypeName:
-          type: string
-          maxLength: 150
-        status:
-          $ref: '#/components/schemas/ContributionStatus'
-        targetAmount:
-          type: number
-          multipleOf: 0.01
-          minimum: 0
-          exclusiveMinimum: true
-          nullable: true
-        currentAmount:
-          type: number
-          multipleOf: 0.01
-          minimum: 0
-        progressRate:
-          type: number
-          multipleOf: 0.01
-          minimum: 0
-          nullable: true
-        contributionCount:
-          type: integer
-          format: int64
-          minimum: 0
-        participatingHouseholdCount:
-          type: integer
-          format: int64
-          minimum: 0
-
-    FeeStatisticsResponse:
-      type: object
-      required:
-        - filterMode
-        - totalReceivable
-        - totalCollected
-        - totalRemaining
+        - totalDue
+        - totalPaid
+        - totalUnpaid
         - totalOverdue
-        - rows
+        - collectionRate
       properties:
-        filterMode:
-          $ref: '#/components/schemas/StatisticsFilterMode'
-        totalReceivable:
+        totalDue:
           type: number
           multipleOf: 0.01
           minimum: 0
-        totalCollected:
+        totalPaid:
           type: number
           multipleOf: 0.01
           minimum: 0
-        totalRemaining:
+        totalUnpaid:
           type: number
           multipleOf: 0.01
           minimum: 0
@@ -2828,103 +2646,43 @@ components:
           minimum: 0
         collectionRate:
           type: number
-          multipleOf: 0.01
           minimum: 0
-          nullable: true
-        rows:
-          $ref: '#/components/schemas/PageFeeStatisticsRowData'
 
     ContributionStatisticsResponse:
       type: object
       required:
-        - totalCollected
-        - totalContributions
-        - participatingHouseholdCount
-        - rows
+        - contributionId
+        - title
+        - currentAmount
+        - paidCount
+        - uniqueHouseholds
+        - progressPercent
       properties:
-        totalCollected:
+        contributionId:
+          type: integer
+          format: int64
+        title:
+          type: string
+          maxLength: 200
+        targetAmount:
+          type: number
+          multipleOf: 0.01
+          minimum: 0.01
+          nullable: true
+        currentAmount:
           type: number
           multipleOf: 0.01
           minimum: 0
-        totalContributions:
+        paidCount:
           type: integer
           format: int64
           minimum: 0
-        participatingHouseholdCount:
+        uniqueHouseholds:
           type: integer
           format: int64
           minimum: 0
-        rows:
-          $ref: '#/components/schemas/PageContributionStatisticsRowData'
-
-    DashboardOverviewResponse:
-      type: object
-      required:
-        - totalApartments
-        - occupiedApartments
-        - vacantApartments
-        - notHandedOverApartments
-        - activeHouseholds
-        - activeResidents
-        - activeVehicles
-        - periodReceivable
-        - periodCollected
-        - periodRemaining
-        - periodOverdue
-        - activeCampaignCount
-        - totalContributionCollected
-      properties:
-        totalApartments:
-          type: integer
-          format: int64
-          minimum: 0
-        occupiedApartments:
-          type: integer
-          format: int64
-          minimum: 0
-        vacantApartments:
-          type: integer
-          format: int64
-          minimum: 0
-        notHandedOverApartments:
-          type: integer
-          format: int64
-          minimum: 0
-        activeHouseholds:
-          type: integer
-          format: int64
-          minimum: 0
-        activeResidents:
-          type: integer
-          format: int64
-          minimum: 0
-        activeVehicles:
-          type: integer
-          format: int64
-          minimum: 0
-        periodReceivable:
+        progressPercent:
           type: number
-          multipleOf: 0.01
-          minimum: 0
-        periodCollected:
-          type: number
-          multipleOf: 0.01
-          minimum: 0
-        periodRemaining:
-          type: number
-          multipleOf: 0.01
-          minimum: 0
-        periodOverdue:
-          type: number
-          multipleOf: 0.01
-          minimum: 0
-        activeCampaignCount:
-          type: integer
-          format: int64
-          minimum: 0
-        totalContributionCollected:
-          type: number
-          multipleOf: 0.01
           minimum: 0
 
     # ===== Page Data & ApiResponse Envelopes =====
@@ -3079,97 +2837,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/BillResponse'
-        page: { type: integer, minimum: 0 }
-        size: { type: integer, minimum: 1, maximum: 100 }
-        totalItems: { type: integer, format: int64, minimum: 0 }
-        totalPages: { type: integer, minimum: 0 }
-
-    PageInvoiceSummaryData:
-      type: object
-      required: [items, page, size, totalItems, totalPages]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/InvoiceSummaryResponse'
-        page: { type: integer, minimum: 0 }
-        size: { type: integer, minimum: 1, maximum: 100 }
-        totalItems: { type: integer, format: int64, minimum: 0 }
-        totalPages: { type: integer, minimum: 0 }
-
-    PagePaymentData:
-      type: object
-      required: [items, page, size, totalItems, totalPages]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/PaymentResponse'
-        page: { type: integer, minimum: 0 }
-        size: { type: integer, minimum: 1, maximum: 100 }
-        totalItems: { type: integer, format: int64, minimum: 0 }
-        totalPages: { type: integer, minimum: 0 }
-
-    PageContributionTypeData:
-      type: object
-      required: [items, page, size, totalItems, totalPages]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/ContributionTypeResponse'
-        page: { type: integer, minimum: 0 }
-        size: { type: integer, minimum: 1, maximum: 100 }
-        totalItems: { type: integer, format: int64, minimum: 0 }
-        totalPages: { type: integer, minimum: 0 }
-
-    PageContributionData:
-      type: object
-      required: [items, page, size, totalItems, totalPages]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/ContributionResponse'
-        page: { type: integer, minimum: 0 }
-        size: { type: integer, minimum: 1, maximum: 100 }
-        totalItems: { type: integer, format: int64, minimum: 0 }
-        totalPages: { type: integer, minimum: 0 }
-
-    PageResidentContributionData:
-      type: object
-      required: [items, page, size, totalItems, totalPages]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/ResidentContributionResponse'
-        page: { type: integer, minimum: 0 }
-        size: { type: integer, minimum: 1, maximum: 100 }
-        totalItems: { type: integer, format: int64, minimum: 0 }
-        totalPages: { type: integer, minimum: 0 }
-
-    PageFeeStatisticsRowData:
-      type: object
-      required: [items, page, size, totalItems, totalPages]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/FeeStatisticsRowResponse'
-        page: { type: integer, minimum: 0 }
-        size: { type: integer, minimum: 1, maximum: 100 }
-        totalItems: { type: integer, format: int64, minimum: 0 }
-        totalPages: { type: integer, minimum: 0 }
-
-    PageContributionStatisticsRowData:
-      type: object
-      required: [items, page, size, totalItems, totalPages]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/ContributionStatisticsRowResponse'
         page: { type: integer, minimum: 0 }
         size: { type: integer, minimum: 1, maximum: 100 }
         totalItems: { type: integer, format: int64, minimum: 0 }
@@ -3437,29 +3104,23 @@ components:
             data:
               $ref: '#/components/schemas/InvoiceDetailResponse'
 
-    ApiPageInvoiceSummaryResponse:
+    ApiInvoiceListResponse:
       allOf:
         - $ref: '#/components/schemas/ApiResponseEnvelope'
         - type: object
           properties:
             data:
-              $ref: '#/components/schemas/PageInvoiceSummaryData'
+              type: array
+              items:
+                $ref: '#/components/schemas/InvoiceDetailResponse'
 
-    ApiPaymentResponse:
+    ApiPaymentReceiptResponse:
       allOf:
         - $ref: '#/components/schemas/ApiResponseEnvelope'
         - type: object
           properties:
             data:
-              $ref: '#/components/schemas/PaymentResponse'
-
-    ApiPagePaymentResponse:
-      allOf:
-        - $ref: '#/components/schemas/ApiResponseEnvelope'
-        - type: object
-          properties:
-            data:
-              $ref: '#/components/schemas/PagePaymentData'
+              $ref: '#/components/schemas/PaymentReceiptResponse'
 
     ApiContributionTypeResponse:
       allOf:
@@ -3469,13 +3130,15 @@ components:
             data:
               $ref: '#/components/schemas/ContributionTypeResponse'
 
-    ApiPageContributionTypeResponse:
+    ApiContributionTypeListResponse:
       allOf:
         - $ref: '#/components/schemas/ApiResponseEnvelope'
         - type: object
           properties:
             data:
-              $ref: '#/components/schemas/PageContributionTypeData'
+              type: array
+              items:
+                $ref: '#/components/schemas/ContributionTypeResponse'
 
     ApiContributionResponse:
       allOf:
@@ -3485,37 +3148,41 @@ components:
             data:
               $ref: '#/components/schemas/ContributionResponse'
 
-    ApiPageContributionResponse:
+    ApiContributionListResponse:
       allOf:
         - $ref: '#/components/schemas/ApiResponseEnvelope'
         - type: object
           properties:
             data:
-              $ref: '#/components/schemas/PageContributionData'
+              type: array
+              items:
+                $ref: '#/components/schemas/ContributionResponse'
 
-    ApiResidentContributionResponse:
+    ApiContributionRecordResponse:
       allOf:
         - $ref: '#/components/schemas/ApiResponseEnvelope'
         - type: object
           properties:
             data:
-              $ref: '#/components/schemas/ResidentContributionResponse'
+              $ref: '#/components/schemas/ContributionRecordResponse'
 
-    ApiPageResidentContributionResponse:
+    ApiContributionRecordListResponse:
       allOf:
         - $ref: '#/components/schemas/ApiResponseEnvelope'
         - type: object
           properties:
             data:
-              $ref: '#/components/schemas/PageResidentContributionData'
+              type: array
+              items:
+                $ref: '#/components/schemas/ContributionRecordResponse'
 
-    ApiFeeStatisticsResponse:
+    ApiBillingStatisticsResponse:
       allOf:
         - $ref: '#/components/schemas/ApiResponseEnvelope'
         - type: object
           properties:
             data:
-              $ref: '#/components/schemas/FeeStatisticsResponse'
+              $ref: '#/components/schemas/BillingStatisticsResponse'
 
     ApiContributionStatisticsResponse:
       allOf:
@@ -3525,13 +3192,15 @@ components:
             data:
               $ref: '#/components/schemas/ContributionStatisticsResponse'
 
-    ApiDashboardOverviewResponse:
+    ApiContributionStatisticsListResponse:
       allOf:
         - $ref: '#/components/schemas/ApiResponseEnvelope'
         - type: object
           properties:
             data:
-              $ref: '#/components/schemas/DashboardOverviewResponse'
+              type: array
+              items:
+                $ref: '#/components/schemas/ContributionStatisticsResponse'
 
 paths:
   # =========================================================================
@@ -5637,56 +5306,61 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError500'
 
-  /api/admin/invoices:
+  /api/bills:
+    get:
+      tags: [Bills]
+      operationId: listUnpaidBillsByHousehold
+      summary: Danh sách Bill UNPAID của một hộ gia đình để chọn gom hóa đơn
+      description: Chỉ `ADMIN` (2 lớp bảo vệ `SecurityConfig` + `@PreAuthorize("hasRole('ADMIN')")`).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: householdId
+          in: query
+          required: true
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      responses:
+        '200':
+          description: Danh sách khoản thu chưa thanh toán của hộ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiBillListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/invoices:
     get:
       tags: [Invoices]
-      operationId: listInvoices
-      summary: Tra cứu danh sách hóa đơn tổng (Invoice)
+      operationId: listInvoicesByHousehold
+      summary: Danh sách hóa đơn tổng (Invoice) của một hộ gia đình
       description: Chỉ `ADMIN`.
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/PageParam'
-        - $ref: '#/components/parameters/SizeParam'
-        - $ref: '#/components/parameters/SortParam'
         - name: householdId
           in: query
+          required: true
           schema:
             type: integer
             format: int64
             minimum: 1
-        - name: apartmentId
-          in: query
-          schema:
-            type: integer
-            format: int64
-            minimum: 1
-        - name: apartmentCode
-          in: query
-          schema:
-            type: string
-            maxLength: 20
-        - name: status
-          in: query
-          schema:
-            $ref: '#/components/schemas/InvoiceStatus'
-        - name: number
-          in: query
-          schema:
-            type: string
-            maxLength: 40
-        - name: paymentReferenceCode
-          in: query
-          schema:
-            type: string
-            maxLength: 32
       responses:
         '200':
-          description: Danh sách hóa đơn tổng
+          description: Danh sách hóa đơn tổng của hộ
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ApiPageInvoiceSummaryResponse'
+                $ref: '#/components/schemas/ApiInvoiceListResponse'
         '400':
           $ref: '#/components/responses/BadRequest400'
         '401':
@@ -5730,7 +5404,7 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError500'
 
-  /api/admin/invoices/{id}:
+  /api/invoices/{id}:
     get:
       tags: [Invoices]
       operationId: getInvoiceById
@@ -5758,8 +5432,8 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError500'
 
-  /api/admin/invoices/{id}/cancel:
-    put:
+  /api/invoices/{id}/cancel:
+    post:
       tags: [Invoices]
       operationId: cancelInvoice
       summary: Hủy hóa đơn tổng chưa thanh toán
@@ -5775,7 +5449,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CancelReasonRequest'
+              $ref: '#/components/schemas/InvoiceCancelRequest'
       responses:
         '200':
           description: Hủy hóa đơn thành công
@@ -5796,93 +5470,7 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError500'
 
-  /api/admin/payments:
-    get:
-      tags: [Payments]
-      operationId: listPayments
-      summary: Tra cứu danh sách biên nhận thanh toán
-      description: Chỉ `ADMIN`.
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/PageParam'
-        - $ref: '#/components/parameters/SizeParam'
-        - $ref: '#/components/parameters/SortParam'
-        - name: method
-          in: query
-          schema:
-            $ref: '#/components/schemas/PaymentMethod'
-        - name: fromDate
-          in: query
-          schema:
-            type: string
-            format: date
-        - name: toDate
-          in: query
-          schema:
-            type: string
-            format: date
-        - name: apartmentCode
-          in: query
-          schema:
-            type: string
-            maxLength: 20
-        - name: householdId
-          in: query
-          schema:
-            type: integer
-            format: int64
-            minimum: 1
-        - name: keyword
-          in: query
-          schema:
-            type: string
-            maxLength: 150
-      responses:
-        '200':
-          description: Danh sách biên nhận thanh toán
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiPagePaymentResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest400'
-        '401':
-          $ref: '#/components/responses/Unauthorized401'
-        '403':
-          $ref: '#/components/responses/Forbidden403'
-        '500':
-          $ref: '#/components/responses/InternalError500'
-
-  /api/admin/payments/{id}:
-    get:
-      tags: [Payments]
-      operationId: getPaymentById
-      summary: Xem chi tiết biên nhận thanh toán
-      description: Chỉ `ADMIN`.
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/IdPathParam'
-      responses:
-        '200':
-          description: Chi tiết biên nhận thanh toán
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiPaymentResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest400'
-        '401':
-          $ref: '#/components/responses/Unauthorized401'
-        '403':
-          $ref: '#/components/responses/Forbidden403'
-        '404':
-          $ref: '#/components/responses/NotFound404'
-        '500':
-          $ref: '#/components/responses/InternalError500'
-
-  /api/admin/invoices/{id}/mark-paid:
+  /api/payments/invoices/{id}/mark-paid:
     post:
       tags: [Payments]
       operationId: markInvoicePaid
@@ -5901,12 +5489,12 @@ paths:
             schema:
               $ref: '#/components/schemas/DirectPaymentRequest'
       responses:
-        '201':
+        '200':
           description: Thu phí hóa đơn tổng thành công
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ApiPaymentResponse'
+                $ref: '#/components/schemas/ApiPaymentReceiptResponse'
         '400':
           $ref: '#/components/responses/BadRequest400'
         '401':
@@ -5920,7 +5508,7 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError500'
 
-  /api/admin/bills/{id}/mark-paid:
+  /api/payments/bills/{id}/mark-paid:
     post:
       tags: [Payments]
       operationId: markBillPaid
@@ -5939,12 +5527,12 @@ paths:
             schema:
               $ref: '#/components/schemas/DirectPaymentRequest'
       responses:
-        '201':
+        '200':
           description: Thu phí khoản thu lẻ thành công
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ApiPaymentResponse'
+                $ref: '#/components/schemas/ApiPaymentReceiptResponse'
         '400':
           $ref: '#/components/responses/BadRequest400'
         '401':
@@ -5958,41 +5546,21 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError500'
 
-  /api/admin/contribution-types:
+  /api/contribution-types:
     get:
       tags: [Contributions]
       operationId: listContributionTypes
       summary: Danh sách loại quỹ đóng góp tự nguyện
-      description: Chỉ `ADMIN`.
+      description: Chỉ `ADMIN` (2 lớp bảo vệ `SecurityConfig` + `@PreAuthorize("hasRole('ADMIN')")`).
       security:
         - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/PageParam'
-        - $ref: '#/components/parameters/SizeParam'
-        - $ref: '#/components/parameters/SortParam'
-        - name: active
-          in: query
-          schema:
-            type: boolean
-        - name: keyword
-          in: query
-          schema:
-            type: string
-            maxLength: 150
-        - name: includeDeleted
-          in: query
-          schema:
-            type: boolean
-            default: false
       responses:
         '200':
           description: Danh sách loại quỹ
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ApiPageContributionTypeResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest400'
+                $ref: '#/components/schemas/ApiContributionTypeListResponse'
         '401':
           $ref: '#/components/responses/Unauthorized401'
         '403':
@@ -6011,7 +5579,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CreateContributionTypeRequest'
+              $ref: '#/components/schemas/ContributionTypeRequest'
       responses:
         '201':
           description: Tạo loại quỹ thành công
@@ -6030,7 +5598,7 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError500'
 
-  /api/admin/contribution-types/{id}:
+  /api/contribution-types/{id}:
     put:
       tags: [Contributions]
       operationId: updateContributionType
@@ -6045,7 +5613,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UpdateContributionTypeRequest'
+              $ref: '#/components/schemas/ContributionTypeRequest'
       responses:
         '200':
           description: Cập nhật loại quỹ thành công
@@ -6067,16 +5635,16 @@ paths:
           $ref: '#/components/responses/InternalError500'
     delete:
       tags: [Contributions]
-      operationId: softDeleteContributionType
-      summary: Xóa mềm loại quỹ đóng góp
-      description: Chỉ `ADMIN`. Đặt `deleted = true`, giữ tên đã dùng để tránh đè lịch sử.
+      operationId: deactivateContributionType
+      summary: Tắt hoạt động loại quỹ đóng góp
+      description: Chỉ `ADMIN`. Đặt `active = false`, giữ lịch sử các đợt đã tạo.
       security:
         - bearerAuth: []
       parameters:
         - $ref: '#/components/parameters/IdPathParam'
       responses:
         '200':
-          description: Xóa mềm loại quỹ thành công
+          description: Tắt loại quỹ thành công
           content:
             application/json:
               schema:
@@ -6089,40 +5657,10 @@ paths:
           $ref: '#/components/responses/Forbidden403'
         '404':
           $ref: '#/components/responses/NotFound404'
-        '409':
-          $ref: '#/components/responses/Conflict409'
         '500':
           $ref: '#/components/responses/InternalError500'
 
-  /api/admin/contribution-types/{id}/restore:
-    put:
-      tags: [Contributions]
-      operationId: restoreContributionType
-      summary: Khôi phục loại quỹ đã xóa mềm
-      description: Chỉ `ADMIN`. Đặt `deleted = false`.
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/IdPathParam'
-      responses:
-        '200':
-          description: Khôi phục thành công
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiContributionTypeResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest400'
-        '401':
-          $ref: '#/components/responses/Unauthorized401'
-        '403':
-          $ref: '#/components/responses/Forbidden403'
-        '404':
-          $ref: '#/components/responses/NotFound404'
-        '500':
-          $ref: '#/components/responses/InternalError500'
-
-  /api/admin/contributions:
+  /api/contributions:
     get:
       tags: [Contributions]
       operationId: listContributions
@@ -6131,31 +5669,17 @@ paths:
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/PageParam'
-        - $ref: '#/components/parameters/SizeParam'
-        - $ref: '#/components/parameters/SortParam'
-        - name: contributionTypeId
-          in: query
-          schema:
-            type: integer
-            format: int64
-            minimum: 1
         - name: status
           in: query
           schema:
             $ref: '#/components/schemas/ContributionStatus'
-        - name: keyword
-          in: query
-          schema:
-            type: string
-            maxLength: 200
       responses:
         '200':
           description: Danh sách đợt đóng góp
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ApiPageContributionResponse'
+                $ref: '#/components/schemas/ApiContributionListResponse'
         '400':
           $ref: '#/components/responses/BadRequest400'
         '401':
@@ -6192,12 +5716,10 @@ paths:
           $ref: '#/components/responses/Forbidden403'
         '404':
           $ref: '#/components/responses/NotFound404'
-        '409':
-          $ref: '#/components/responses/Conflict409'
         '500':
           $ref: '#/components/responses/InternalError500'
 
-  /api/admin/contributions/{id}:
+  /api/contributions/{id}:
     get:
       tags: [Contributions]
       operationId: getContributionById
@@ -6214,53 +5736,17 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiContributionResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest400'
         '401':
           $ref: '#/components/responses/Unauthorized401'
         '403':
           $ref: '#/components/responses/Forbidden403'
         '404':
           $ref: '#/components/responses/NotFound404'
-        '500':
-          $ref: '#/components/responses/InternalError500'
-    put:
-      tags: [Contributions]
-      operationId: updateContribution
-      summary: Cập nhật thông tin đợt đóng góp đang ACTIVE
-      description: Chỉ `ADMIN`.
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/IdPathParam'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UpdateContributionRequest'
-      responses:
-        '200':
-          description: Cập nhật thành công
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiContributionResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest400'
-        '401':
-          $ref: '#/components/responses/Unauthorized401'
-        '403':
-          $ref: '#/components/responses/Forbidden403'
-        '404':
-          $ref: '#/components/responses/NotFound404'
-        '409':
-          $ref: '#/components/responses/Conflict409'
         '500':
           $ref: '#/components/responses/InternalError500'
 
-  /api/admin/contributions/{id}/close:
-    put:
+  /api/contributions/{id}/close:
+    post:
       tags: [Contributions]
       operationId: closeContribution
       summary: Đóng đợt đóng góp
@@ -6284,27 +5770,19 @@ paths:
           $ref: '#/components/responses/Forbidden403'
         '404':
           $ref: '#/components/responses/NotFound404'
-        '409':
-          $ref: '#/components/responses/Conflict409'
         '500':
           $ref: '#/components/responses/InternalError500'
 
-  /api/admin/contributions/{id}/cancel:
-    put:
+  /api/contributions/{id}/cancel:
+    post:
       tags: [Contributions]
       operationId: cancelContribution
       summary: Hủy đợt đóng góp chưa phát sinh tiền thu
-      description: Chỉ `ADMIN`. Nếu `currentAmount > 0` (đã có tiền thu) thì từ chối hủy (`409` hoặc `400 BUSINESS_RULE`), chỉ cho phép đóng đợt; ghi `AuditLog`.
+      description: Chỉ `ADMIN`. Nếu `currentAmount > 0` (đã có tiền thu) thì từ chối hủy (`400 BUSINESS_RULE`), chỉ cho phép đóng đợt; ghi `AuditLog`.
       security:
         - bearerAuth: []
       parameters:
         - $ref: '#/components/parameters/IdPathParam'
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/OptionalReasonRequest'
       responses:
         '200':
           description: Hủy đợt đóng góp thành công
@@ -6320,58 +5798,41 @@ paths:
           $ref: '#/components/responses/Forbidden403'
         '404':
           $ref: '#/components/responses/NotFound404'
-        '409':
-          $ref: '#/components/responses/Conflict409'
         '500':
           $ref: '#/components/responses/InternalError500'
 
-  /api/admin/contributions/{id}/records:
+  /api/contributions/{id}/records:
     get:
       tags: [Contributions]
-      operationId: listResidentContributions
+      operationId: listContributionRecords
       summary: Danh sách lượt đóng góp của các hộ trong đợt
       description: Chỉ `ADMIN`.
       security:
         - bearerAuth: []
       parameters:
         - $ref: '#/components/parameters/IdPathParam'
-        - $ref: '#/components/parameters/PageParam'
-        - $ref: '#/components/parameters/SizeParam'
-        - $ref: '#/components/parameters/SortParam'
-        - name: status
-          in: query
-          schema:
-            $ref: '#/components/schemas/ResidentContributionStatus'
-        - name: householdId
-          in: query
-          schema:
-            type: integer
-            format: int64
-            minimum: 1
       responses:
         '200':
           description: Danh sách lượt đóng góp
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ApiPageResidentContributionResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest400'
+                $ref: '#/components/schemas/ApiContributionRecordListResponse'
         '401':
           $ref: '#/components/responses/Unauthorized401'
         '403':
           $ref: '#/components/responses/Forbidden403'
-        '404':
-          $ref: '#/components/responses/NotFound404'
         '500':
           $ref: '#/components/responses/InternalError500'
+
+  /api/contributions/{id}/record-payment:
     post:
       tags: [Contributions]
-      operationId: recordResidentContribution
+      operationId: recordContributionPayment
       summary: Ghi nhận hộ gia đình đóng góp trực tiếp vào đợt
       description: |
-        Chỉ `ADMIN`. Kiểm tra đợt đang `ACTIVE`, `amount > 0`, ngày nộp trong thời gian đợt (`startDate..endDate`); khóa `Contribution` (`Isolation.READ_COMMITTED`), tạo `ResidentContribution` + `Payment`, chuyển `PAID` và cộng `currentAmount` đúng một lần trong cùng transaction.
-        **Xử lý `idempotencyKey` trong body:** nếu client gửi trùng `idempotencyKey` kèm cùng payload (`contributionId`, `householdId`, `residentId`, `amount`, `payerName`, `method`) thì trả lại bản ghi đã tạo thay vì tạo trùng; nếu dùng lại `idempotencyKey` với payload khác (hoặc cho đợt khác) thì trả `409 CONFLICT`.
+        Chỉ `ADMIN`. Kiểm tra đợt đang `ACTIVE`, `amount > 0`, ngày nộp trong thời gian đợt (`startDate..endDate`); khóa `Contribution` (`Isolation.READ_COMMITTED`), tạo `ResidentContribution` + mã `RF...` + `Payment`, chuyển `PAID` và cộng `currentAmount` đúng một lần trong cùng transaction.
+        Xử lý `idempotencyKey` an toàn đồng thời (re-check sau khi khóa `Contribution`): trùng key cùng đợt trả lại bản ghi đã tạo, trùng key đợt khác trả `400 BUSINESS_RULE`.
       security:
         - bearerAuth: []
       parameters:
@@ -6388,7 +5849,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ApiResidentContributionResponse'
+                $ref: '#/components/schemas/ApiContributionRecordResponse'
         '400':
           $ref: '#/components/responses/BadRequest400'
         '401':
@@ -6397,209 +5858,94 @@ paths:
           $ref: '#/components/responses/Forbidden403'
         '404':
           $ref: '#/components/responses/NotFound404'
-        '409':
-          $ref: '#/components/responses/Conflict409'
         '500':
           $ref: '#/components/responses/InternalError500'
 
-  /api/admin/resident-contributions/{id}/set-paid:
-    post:
-      tags: [Contributions]
-      operationId: setResidentContributionPaid
-      summary: Xác nhận thanh toán cho khoản đóng góp PENDING
-      description: |
-        Chỉ `ADMIN`. Service tìm đợt bằng `residentContribution.getContribution().getId()` (tuyệt đối không nhầm với ID của `ResidentContribution`), khóa `Contribution` → `ResidentContribution` (`READ_COMMITTED`), chuyển `PENDING` → `PAID`, tạo `Payment` và cộng `currentAmount` đúng một lần trong cùng transaction.
+  /api/statistics/billing:
+    get:
+      tags: [Statistics]
+      operationId: getBillingStatistics
+      summary: Thống kê tình hình thu phí theo kỳ thu
+      description: Chỉ `ADMIN`. Truy vấn chỉ đọc trên `Bill` (loại trừ `CANCELLED`, tuyệt đối không cộng trùng `Invoice`).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: year
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 2000
+            maximum: 2100
+        - name: month
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 12
+      responses:
+        '200':
+          description: Kết quả thống kê thu phí theo kỳ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiBillingStatisticsResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/statistics/contributions:
+    get:
+      tags: [Statistics]
+      operationId: getContributionStatistics
+      summary: Thống kê toàn bộ các đợt đóng góp tự nguyện
+      description: Chỉ `ADMIN`. Chỉ tính các khoản `PAID` (tổng thu, số lượt, số hộ tham gia không trùng, tiến độ mục tiêu); không có cột công nợ.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Danh sách thống kê các đợt đóng góp
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiContributionStatisticsListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '403':
+          $ref: '#/components/responses/Forbidden403'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/statistics/contributions/{id}:
+    get:
+      tags: [Statistics]
+      operationId: getContributionStatisticsById
+      summary: Thống kê chi tiết một đợt đóng góp tự nguyện
+      description: Chỉ `ADMIN`.
       security:
         - bearerAuth: []
       parameters:
         - $ref: '#/components/parameters/IdPathParam'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SetContributionPaidRequest'
       responses:
         '200':
-          description: Xác nhận đóng góp PAID thành công
+          description: Thống kê đợt đóng góp
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ApiResidentContributionResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest400'
+                $ref: '#/components/schemas/ApiContributionStatisticsResponse'
         '401':
           $ref: '#/components/responses/Unauthorized401'
         '403':
           $ref: '#/components/responses/Forbidden403'
         '404':
           $ref: '#/components/responses/NotFound404'
-        '409':
-          $ref: '#/components/responses/Conflict409'
-        '500':
-          $ref: '#/components/responses/InternalError500'
-
-  /api/admin/statistics/fees:
-    get:
-      tags: [Statistics]
-      operationId: getFeeStatistics
-      summary: Thống kê tình hình thu phí theo kỳ hoặc khoảng ngày thanh toán
-      description: |
-        Chỉ `ADMIN`. Truy vấn chỉ đọc trên `Bill` (tuyệt đối không cộng thêm `Invoice`).
-        Hỗ trợ lọc theo kỳ (`year`/`month` → `BY_PERIOD`) hoặc khoảng ngày thu (`fromPaidDate`/`toPaidDate` → `BY_PAYMENT_DATE`).
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/PageParam'
-        - $ref: '#/components/parameters/SizeParam'
-        - $ref: '#/components/parameters/SortParam'
-        - name: year
-          in: query
-          schema:
-            type: integer
-            minimum: 2000
-            maximum: 2100
-        - name: month
-          in: query
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 12
-        - name: fromPaidDate
-          in: query
-          schema:
-            type: string
-            format: date
-        - name: toPaidDate
-          in: query
-          schema:
-            type: string
-            format: date
-        - name: feeTypeCode
-          in: query
-          schema:
-            $ref: '#/components/schemas/FeeTypeCode'
-        - name: floorNumber
-          in: query
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 30
-        - name: apartmentId
-          in: query
-          schema:
-            type: integer
-            format: int64
-            minimum: 1
-        - name: householdId
-          in: query
-          schema:
-            type: integer
-            format: int64
-            minimum: 1
-        - name: status
-          in: query
-          schema:
-            $ref: '#/components/schemas/BillStatus'
-      responses:
-        '200':
-          description: Kết quả thống kê thu phí
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiFeeStatisticsResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest400'
-        '401':
-          $ref: '#/components/responses/Unauthorized401'
-        '403':
-          $ref: '#/components/responses/Forbidden403'
-        '500':
-          $ref: '#/components/responses/InternalError500'
-
-  /api/admin/statistics/contributions:
-    get:
-      tags: [Statistics]
-      operationId: getContributionStatistics
-      summary: Thống kê các đợt đóng góp tự nguyện
-      description: Chỉ `ADMIN`. Chỉ tính các khoản `PAID` (gồm tổng thu, số lượt, số hộ tham gia không trùng, tiến độ mục tiêu); không có cột công nợ.
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/PageParam'
-        - $ref: '#/components/parameters/SizeParam'
-        - $ref: '#/components/parameters/SortParam'
-        - name: contributionTypeId
-          in: query
-          schema:
-            type: integer
-            format: int64
-            minimum: 1
-        - name: contributionId
-          in: query
-          schema:
-            type: integer
-            format: int64
-            minimum: 1
-        - name: fromPaidDate
-          in: query
-          schema:
-            type: string
-            format: date
-        - name: toPaidDate
-          in: query
-          schema:
-            type: string
-            format: date
-      responses:
-        '200':
-          description: Kết quả thống kê đóng góp
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiContributionStatisticsResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest400'
-        '401':
-          $ref: '#/components/responses/Unauthorized401'
-        '403':
-          $ref: '#/components/responses/Forbidden403'
-        '500':
-          $ref: '#/components/responses/InternalError500'
-
-  /api/admin/statistics/dashboard:
-    get:
-      tags: [Statistics]
-      operationId: getAdminDashboardOverview
-      summary: Tổng quan số liệu vận hành và tài chính cho Trang Tổng quan Admin
-      description: Chỉ `ADMIN`. Truy vấn chỉ đọc tổng hợp tình trạng căn hộ, hộ gia đình, nhân khẩu, phương tiện, kỳ thu và đóng góp.
-      security:
-        - bearerAuth: []
-      parameters:
-        - name: year
-          in: query
-          schema:
-            type: integer
-            minimum: 2000
-            maximum: 2100
-        - name: month
-          in: query
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 12
-      responses:
-        '200':
-          description: Dữ liệu tổng quan Admin
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiDashboardOverviewResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest400'
-        '401':
-          $ref: '#/components/responses/Unauthorized401'
-        '403':
-          $ref: '#/components/responses/Forbidden403'
         '500':
           $ref: '#/components/responses/InternalError500'

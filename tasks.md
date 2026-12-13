@@ -20,7 +20,7 @@
 
 ## GIAI ĐOẠN 0 — NỀN MÓNG CHUNG (Bắt buộc merge vào `dev` trước khi tách 2 nhóm)
 
-### `[ ] S0-01` — Khởi tạo Monorepo, Dependency & Cấu hình môi trường
+### `[x] S0-01` — Khởi tạo Monorepo, Dependency & Cấu hình môi trường
 - **Phụ trách:** Lead (B1) | **Nhánh:** `feat/S0-01-monorepo-setup`
 - **Phụ thuộc:** Không
 - **Phạm vi file:** `.gitignore`, `.env.example`, `backend/pom.xml`, `backend/src/main/resources/application*.yml`, `frontend/package.json`, `frontend/vite.config.js`, `frontend/.env.example`, `ARCHITECTURE.md`
@@ -31,7 +31,7 @@
   - Cấu hình test support: Testcontainers `mysql:8.4` mặc định + profile `test-local` dùng `TEST_DB_*` cho máy không chạy Docker.
 - **Definition of Done:** `cd backend && ./mvnw test-compile` và `cd frontend && npm ci && npm run build` chạy xanh; chạy app thiếu `JWT_SECRET` hoặc `DB_PASSWORD` bị dừng ngay lúc khởi động.
 
-### `[ ] S0-02` — Migration DB `V1`, toàn bộ Entity, Repository & Read-only Query Services
+### `[x] S0-02` — Migration DB `V1`, toàn bộ Entity, Repository & Read-only Query Services
 - **Phụ trách:** Lead (A1) | **Nhánh:** `feat/S0-02-db-entities-queries`
 - **Phụ thuộc:** `S0-01`
 - **Phạm vi file:** `backend/src/main/resources/db/migration/V1__init_phase1.sql`, `backend/src/main/java/vn/bluemoon/common/entity/BaseEntity.java`, toàn bộ `entity/` và `repository/` của các module Phase 1, `ApartmentQueryService`, `HouseholdQueryService`, `VehicleQueryService`, `AuditLogService`, `SchemaConstraintIT.java`
@@ -42,7 +42,7 @@
   - Dựng `AuditLogService` ghi log quản trị.
 - **Definition of Done:** `SchemaConstraintIT` chạy xanh trên MySQL 8.4 (xác nhận `ddl-auto: validate` pass, các generated column + `UNIQUE`, `CHECK` `amount > 0`, `ck_payments_one_target`, và kịch bản `TRANSFER` chủ hộ cũ của hộ `ENDED`).
 
-### `[ ] S0-03` — Security Baseline, Error Handling & Seed 30 tầng / 150 căn
+### `[x] S0-03` — Security Baseline, Error Handling & Seed 30 tầng / 150 căn
 - **Phụ trách:** Lead (B1) | **Nhánh:** `feat/S0-03-security-seed`
 - **Phụ thuộc:** `S0-02`
 - **Phạm vi file:** `backend/src/main/java/vn/bluemoon/security/**`, `common/dto/**`, `common/exception/**`, `config/**`, `seed/**`, `resources/seed/building.yml`, `SeedIT.java`
@@ -53,7 +53,7 @@
   - Dựng `DevFixtureSeeder` (chỉ bật ở profile `dev`) tạo dữ liệu giả tối thiểu (xem mục Test Fixtures cuối file) để Nhóm A làm việc ngay.
 - **Definition of Done:** `SeedIT` pass (**Tiêu chí #11**: đúng 30 tầng, 150 căn, chạy lại không trùng, không ghi đè); khởi động profile `dev` mở được Swagger UI.
 
-### `[ ] S0-04` — Khung Frontend, API Client, `AuthGuard` & Tách Route 2 nhóm
+### `[x] S0-04` — Khung Frontend, API Client, `AuthGuard` & Tách Route 2 nhóm
 - **Phụ trách:** Lead (A1) | **Nhánh:** `feat/S0-04-frontend-scaffold`
 - **Phụ thuộc:** `S0-01`
 - **Phạm vi file:** `frontend/src/api/client.js`, `src/guards/AuthGuard.jsx`, `src/layouts/**`, `src/routes/{index,financeRoutes,residenceRoutes}.jsx`, `src/utils/**`, `src/App.jsx`
@@ -64,7 +64,7 @@
   - Tạo `utils/format.js` (format tiền VND, ngày `YYYY-MM-DD`).
 - **Definition of Done:** Vitest test cho `AuthGuard` và interceptor `401` chạy xanh; `npm run lint && npm run build` pass.
 
-### `[ ] S0-05` — Chốt API Contract Phase 1 (`docs/openapi.yaml`)
+### `[x] S0-05` — Chốt API Contract Phase 1 (`docs/openapi.yaml`)
 - **Phụ trách:** B1 + A1 cùng duyệt | **Nhánh:** `feat/S0-05-openapi-contract`
 - **Phụ thuộc:** `S0-03`
 - **Phạm vi file:** `docs/openapi.yaml`
@@ -78,7 +78,7 @@
 
 ### Thành viên A1: Đơn giá, Sinh phí định kỳ & Tiện ích theo lô
 
-#### `[ ] A1-01` — Quản lý Loại phí & Đơn giá (`/api/fee-units/**`)
+#### `[x] A1-01` — Quản lý Loại phí & Đơn giá (`/api/fee-units/**`)
 - **Phụ trách:** A1 | **Nhánh:** `feat/A1-01-fee-rates`
 - **Phụ thuộc:** Giai đoạn 0
 - **Phạm vi file:** BE `fee/**`; FE `src/api/feeApi.js`, `src/features/fee/**`, `src/routes/financeRoutes.jsx`
@@ -87,7 +87,7 @@
   - FE: Màn hình Đơn giá (bảng lịch sử đơn giá theo loại căn + form thêm bảng giá mới).
 - **Definition of Done:** Test xác nhận từ chối giá ngoài khoảng (`400`), `USER` gọi nhận `403`, đổi giá mới không sửa bản ghi cũ.
 
-#### `[ ] A1-02` — Sinh phí định kỳ (Scheduler + Thủ công) & Danh sách `Bill`
+#### `[x] A1-02` — Sinh phí định kỳ (Scheduler + Thủ công) & Danh sách `Bill`
 - **Phụ trách:** A1 | **Nhánh:** `feat/A1-02-billing-generation`
 - **Phụ thuộc:** `A1-01`
 - **Phạm vi file:** BE `billing/{controller,service,dto}/` (phần `CollectionPeriod`, `Bill`, `BillingGenerationService`, `BillingScheduler`); FE `src/api/billingApi.js`, `src/features/billing/**`, `src/routes/financeRoutes.jsx`
@@ -98,7 +98,7 @@
   - FE: Màn hình Đợt thu tháng (nút "Tạo đợt thu tháng MM/YYYY", hiển thị kết quả `created/skipped/errors`) và bảng tra cứu `Bill`.
 - **Definition of Done:** `BillingGenerationIT` và `BillSnapshotIT` pass (**Tiêu chí #3, #4**: chạy 2 lần/đồng thời không trùng; đổi giá/diện tích/xe không đổi `Bill` cũ; restart không tạo lại `Bill` đã hủy).
 
-#### `[ ] A1-03` — Nhập tiện ích Điện, Nước, Internet theo lô (`/api/utility-bills/**`)
+#### `[x] A1-03` — Nhập tiện ích Điện, Nước, Internet theo lô (`/api/utility-bills/**`)
 - **Phụ trách:** A1 | **Nhánh:** `feat/A1-03-utility-batch`
 - **Phụ thuộc:** `A1-02`
 - **Phạm vi file:** BE `billing/` (phần `UtilityBillController`, `UtilityBillService`); FE `src/features/billing/pages/UtilityBatchPage.jsx`
@@ -111,7 +111,7 @@
 
 ### Thành viên A2: Gom hóa đơn, Mã tham chiếu `RF...` & Thu phí trực tiếp
 
-#### `[ ] A2-01` — Mã tham chiếu `RF...`, Gom hóa đơn (`Invoice`) & Hủy hóa đơn
+#### `[x] A2-01` — Mã tham chiếu `RF...`, Gom hóa đơn (`Invoice`) & Hủy hóa đơn
 - **Phụ trách:** A2 | **Nhánh:** `feat/A2-01-invoice-management`
 - **Phụ thuộc:** Giai đoạn 0 (chạy song song với `A1-01`/`A1-02` nhờ Dev Fixtures)
 - **Phạm vi file:** BE `payment/service/PaymentReferenceService.java`, `billing/` (phần `InvoiceController`, `InvoiceService`); FE `src/api/invoiceApi.js`, `src/features/billing/pages/Invoice*.jsx`, `src/routes/financeRoutes.jsx`
@@ -122,7 +122,7 @@
   - FE: Màn hình Khoản thu & Hóa đơn (chọn nhiều `Bill` chưa trả của 1 hộ để gom `Invoice`, xem chi tiết, hủy hóa đơn).
 - **Definition of Done:** Integration test xác nhận 1 `Bill` không thể thuộc 2 `Invoice` active cùng lúc (`409`); hủy `Invoice` xong có thể gom lại `Bill` đó; `paymentReferenceCode` bắt đầu bằng `RF`.
 
-#### `[ ] A2-02` — Thu phí trực tiếp (`mark-paid` cho `Invoice` và `Bill` lẻ)
+#### `[x] A2-02` — Thu phí trực tiếp (`mark-paid` cho `Invoice` và `Bill` lẻ)
 - **Phụ trách:** A2 | **Nhánh:** `feat/A2-02-direct-payment`
 - **Phụ thuộc:** `A2-01`
 - **Phạm vi file:** BE `payment/**`; FE `src/api/paymentApi.js`, `src/features/payment/**`, `src/routes/financeRoutes.jsx`
@@ -137,7 +137,7 @@
 
 ### Thành viên A3: Quỹ đóng góp tự nguyện, Thống kê & Tổng quan
 
-#### `[ ] A3-01` — Quản lý Loại quỹ & Đợt đóng góp tự nguyện
+#### `[x] A3-01` — Quản lý Loại quỹ & Đợt đóng góp tự nguyện
 - **Phụ trách:** A3 | **Nhánh:** `feat/A3-01-contribution-campaigns`
 - **Phụ thuộc:** Giai đoạn 0
 - **Phạm vi file:** BE `contribution/` (phần `ContributionType`, `Contribution`); FE `src/api/contributionApi.js`, `src/features/contribution/**`, `src/routes/financeRoutes.jsx`
@@ -146,7 +146,7 @@
   - FE: Màn hình Quỹ & Đợt đóng góp (tab Loại quỹ + tab Đợt thu, trạng thái tiến độ nếu có mục tiêu).
 - **Definition of Done:** Test xác nhận tạo đợt đóng góp không phát sinh `Bill`, đợt đã có tiền không hủy được (`400`/`409`).
 
-#### `[ ] A3-02` — Ghi nhận hộ đóng góp trực tiếp & Chống cộng trùng
+#### `[x] A3-02` — Ghi nhận hộ đóng góp trực tiếp & Chống cộng trùng
 - **Phụ trách:** A3 | **Nhánh:** `feat/A3-02-resident-contribution`
 - **Phụ thuộc:** `A3-01`
 - **Phạm vi file:** BE `contribution/` (phần `ResidentContribution`, `ContributionPaymentService`); FE `src/features/contribution/components/RecordContributionModal.jsx`
@@ -156,7 +156,7 @@
   - FE: Form ghi nhận đóng góp (tự sinh `idempotencyKey` mỗi lần mở form để chống double-click) và lịch sử đóng góp của đợt.
 - **Definition of Done:** `ContributionPaymentIT` pass (**Tiêu chí #7**: fixture có `Contribution.id != ResidentContribution.id`, gửi lặp cùng `idempotencyKey` hoặc gọi đồng thời chỉ cộng tiền đúng 1 lần, `current_amount` = tổng `PAID`).
 
-#### `[ ] A3-03` — Thống kê Thu phí, Đóng góp & Trang Tổng quan
+#### `[x] A3-03` — Thống kê Thu phí, Đóng góp & Trang Tổng quan
 - **Phụ trách:** A3 | **Nhánh:** `feat/A3-03-statistics-dashboard`
 - **Phụ thuộc:** `A3-02` (có thể bắt đầu sớm phần query nhờ Dev Fixtures)
 - **Phạm vi file:** BE `statistics/**`; FE `src/api/statisticsApi.js`, `src/features/statistics/**`, `src/routes/financeRoutes.jsx`
@@ -173,7 +173,7 @@
 
 ### Thành viên B1: Tài khoản, Phân quyền, Căn hộ, Hộ gia đình & AuditLog
 
-#### `[ ] B1-01` — Đăng ký, Đăng nhập, Hồ sơ & Đổi mật khẩu
+#### `[x] B1-01` — Đăng ký, Đăng nhập, Hồ sơ & Đổi mật khẩu
 - **Phụ trách:** B1 | **Nhánh:** `feat/B1-01-auth-profile`
 - **Phụ thuộc:** Giai đoạn 0
 - **Phạm vi file:** BE `auth/**`, `user/` (phần `/api/me`); FE `src/api/authApi.js`, `src/features/auth/**`, `src/routes/residenceRoutes.jsx`
@@ -182,7 +182,7 @@
   - FE: Màn hình Đăng nhập, Đăng ký, Hồ sơ cá nhân, Đổi mật khẩu.
 - **Definition of Done:** `RegistrationSecurityIT`, `TokenRevocationIT`, `RateLimitIT` pass (**Tiêu chí #2, #9**: gửi `role: "ADMIN"` bị `400`; đổi mật khẩu làm token cũ nhận `401`; vượt ngưỡng login/register nhận `429`).
 
-#### `[ ] B1-02` — Quản trị Tài khoản (Duyệt, Khóa, Liên kết, Tạo `ADMIN`) & Xem `AuditLog`
+#### `[x] B1-02` — Quản trị Tài khoản (Duyệt, Khóa, Liên kết, Tạo `ADMIN`) & Xem `AuditLog`
 - **Phụ trách:** B1 | **Nhánh:** `feat/B1-02-admin-users-audit`
 - **Phụ thuộc:** `B1-01`
 - **Phạm vi file:** BE `user/` (phần `/api/admin/users/**`), `audit/controller/**`; FE `src/api/userApi.js`, `src/features/user/**`, `src/features/audit/**`, `src/routes/residenceRoutes.jsx`
@@ -191,7 +191,7 @@
   - FE: Màn hình Duyệt & Quản lý tài khoản (có nút tạo `ADMIN`), màn hình tra cứu `AuditLog`.
 - **Definition of Done:** `AdminAccountIT` pass (**Tiêu chí #10**: `USER` gọi nhận `403`, không khóa được chính mình hoặc admin cuối kể cả khi 2 admin khóa nhau đồng thời).
 
-#### `[ ] B1-03` — Quản lý Căn hộ (`Floor`, `Apartment`) & Hộ gia đình (`Household`)
+#### `[x] B1-03` — Quản lý Căn hộ (`Floor`, `Apartment`) & Hộ gia đình (`Household`)
 - **Phụ trách:** B1 | **Nhánh:** `feat/B1-03-apartments-households`
 - **Phụ thuộc:** `B1-02`
 - **Phạm vi file:** BE `apartment/**`, `household/**`; FE `src/api/apartmentApi.js`, `src/api/householdApi.js`, `src/features/apartment/**`, `src/features/household/**`, `src/routes/residenceRoutes.jsx`
@@ -205,7 +205,7 @@
 
 ### Thành viên B2: Nhân khẩu, Biến đổi nhân khẩu, Tạm trú/Tạm vắng & Phương tiện
 
-#### `[ ] B2-01` — Quản lý Nhân khẩu (`Resident`) & Biến đổi nhân khẩu (`ResidencyChange`)
+#### `[x] B2-01` — Quản lý Nhân khẩu (`Resident`) & Biến đổi nhân khẩu (`ResidencyChange`)
 - **Phụ trách:** B2 | **Nhánh:** `feat/B2-01-residents-changes`
 - **Phụ thuộc:** Giai đoạn 0 (chạy song song với `B1-03` nhờ Dev Fixtures)
 - **Phạm vi file:** BE `resident/` (phần `Resident`, `ResidencyChange`); FE `src/api/residentApi.js`, `src/features/resident/**`, `src/routes/residenceRoutes.jsx`
@@ -215,7 +215,7 @@
   - FE: Màn hình Nhân khẩu & Biến đổi nhân khẩu (tra cứu đa tiêu chí phục vụ cung cấp cho cơ quan chức năng).
 - **Definition of Done:** Integration test xác nhận kịch bản `TRANSFER` cư dân (kể cả từng là chủ hộ của hộ `ENDED`) cập nhật đúng hộ mới và lưu đủ lịch sử `ResidencyChange`.
 
-#### `[ ] B2-02` — Quản lý Tạm trú (`TemporaryResidence`) & Tạm vắng (`TemporaryAbsence`)
+#### `[x] B2-02` — Quản lý Tạm trú (`TemporaryResidence`) & Tạm vắng (`TemporaryAbsence`)
 - **Phụ trách:** B2 | **Nhánh:** `feat/B2-02-temp-residence-absence`
 - **Phụ thuộc:** `B2-01`
 - **Phạm vi file:** BE `resident/` (phần `TemporaryResidence`, `TemporaryAbsence`); FE `src/features/resident/pages/TemporaryStayPage.jsx`
@@ -226,7 +226,7 @@
   - FE: Màn hình Tạm trú / Tạm vắng (2 tab rõ ràng, bộ lọc theo khoảng thời gian để tra cứu nhanh).
 - **Definition of Done:** Integration test xác nhận chặn 2 đợt tạm trú/tạm vắng chồng thời gian (`409`/`400`), chặn đăng ký tạm vắng cho người `TEMPORARY`.
 
-#### `[ ] B2-03` — Quản lý Phương tiện (`Vehicle`)
+#### `[x] B2-03` — Quản lý Phương tiện (`Vehicle`)
 - **Phụ trách:** B2 | **Nhánh:** `feat/B2-03-vehicles`
 - **Phụ thuộc:** Giai đoạn 0
 - **Phạm vi file:** BE `vehicle/**`; FE `src/api/vehicleApi.js`, `src/features/vehicle/**`, `src/routes/residenceRoutes.jsx`
@@ -239,7 +239,7 @@
 
 ## GIAI ĐOẠN TÍCH HỢP CUỐI PHASE 1 (Cả 5 thành viên)
 
-### `[ ] INT-01` — Kiểm thử Bảo mật toàn cục & Đối soát Contract
+### `[x] INT-01` — Kiểm thử Bảo mật toàn cục & Đối soát Contract
 - **Phụ trách:** B1 + A1 | **Nhánh:** `feat/INT-01-phase1-gate`
 - **Phụ thuộc:** Toàn bộ task `A1-*`, `A2-*`, `A3-*`, `B1-*`, `B2-*` đã merge vào `dev`
 - **Công việc:**

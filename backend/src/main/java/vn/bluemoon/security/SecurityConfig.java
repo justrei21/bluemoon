@@ -72,7 +72,10 @@ public class SecurityConfig {
                             "/api/utility-bills/**",
                             "/api/invoices/**",
                             "/api/bills/**",
-                            "/api/payments/**").hasRole("ADMIN");
+                            "/api/payments/**",
+                            "/api/contributions/**",
+                            "/api/contribution-types/**",
+                            "/api/statistics/**").hasRole("ADMIN");
                     auth.requestMatchers(HttpMethod.GET, "/api/me").hasAnyRole("USER", "ADMIN");
                     auth.requestMatchers(HttpMethod.PUT, "/api/me", "/api/me/password").hasAnyRole("USER", "ADMIN");
                     if (isDevProfile) {
