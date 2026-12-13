@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.bluemoon.billing.repository.CollectionPeriodRepository;
 import vn.bluemoon.common.exception.ResourceNotFoundException;
+import vn.bluemoon.config.AppClockConfig;
 import vn.bluemoon.contribution.entity.Contribution;
 import vn.bluemoon.contribution.repository.ContributionRepository;
 import vn.bluemoon.contribution.repository.ResidentContributionRepository;
@@ -43,7 +44,8 @@ public class StatisticsService {
         BigDecimal due = statsRepo.sumDueByPeriod(periodId);
         BigDecimal paid = statsRepo.sumPaidByPeriod(periodId);
         BigDecimal unpaid = statsRepo.sumUnpaidByPeriod(periodId);
-        BigDecimal overdue = statsRepo.sumOverdueByPeriod(periodId, LocalDate.now());
+        BigDecimal overdue = statsRepo.sumOverdueByPeriod(
+                periodId, LocalDate.now(AppClockConfig.BUSINESS_ZONE));
 
         double rate = due.signum() == 0 ? 0.0
                 : paid.divide(due, 4, RoundingMode.HALF_UP).doubleValue() * 100;

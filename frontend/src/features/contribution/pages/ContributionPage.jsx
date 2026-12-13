@@ -16,6 +16,13 @@ import { formatCurrencyVnd, formatDate } from '../../../utils/format.js';
 const { Title, Text } = Typography;
 const STATUS_COLORS = { ACTIVE: 'green', CLOSED: 'blue', CANCELLED: 'red' };
 
+function createIdempotencyKey() {
+  if (typeof globalThis.crypto?.randomUUID === 'function') {
+    return globalThis.crypto.randomUUID();
+  }
+  return `contrib-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
 function ContributionTypeTab() {
   const [types, setTypes] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -114,7 +121,8 @@ function ContributionCampaignTab() {
     setLoading(true);
     try {
       await createContribution({
-        ...vals,
+        contributionTypeId: vals.contributionTypeId,
+        title: vals.title,
         startDate: vals.dateRange[0].format('YYYY-MM-DD'),
         endDate: vals.dateRange[1].format('YYYY-MM-DD'),
         targetAmount: vals.targetAmount ?? null,
@@ -139,7 +147,7 @@ function ContributionCampaignTab() {
 
   const openRecord = async (campaign) => {
     recordForm.resetFields();
-    recordForm.setFieldValue('idempotencyKey', crypto.randomUUID());
+    recordForm.setFieldValue('idempotencyKey', createIdempotencyKey());
     const r = await listContributionRecords(campaign.id);
     setRecords(r.data ?? []);
     setRecordModal({ open: true, campaign });
@@ -154,7 +162,7 @@ function ContributionCampaignTab() {
       const r = await listContributionRecords(recordModal.campaign.id);
       setRecords(r.data ?? []);
       recordForm.resetFields();
-      recordForm.setFieldValue('idempotencyKey', crypto.randomUUID());
+      recordForm.setFieldValue('idempotencyKey', createIdempotencyKey());
       load();
     } catch (e) { message.error(e.response?.data?.error?.message || 'Lỗi ghi nhận'); }
     finally { setLoading(false); }
