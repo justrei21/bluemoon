@@ -10,5 +10,6 @@ app:
     enabled: true
     webhook-api-key: test-only-sepay-key-0123456789
     bank-code: TESTBANK
-    account-number: 0000000000
+    # Quoted: unquoted YAML turns 0000000000 into the integer 0.
+    account-number: "0000000000"
     account-name: BLUEMOON TEST

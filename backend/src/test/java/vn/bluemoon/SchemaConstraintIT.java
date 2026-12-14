@@ -37,7 +37,7 @@ class SchemaConstraintIT extends AbstractIntegrationTest {
     @Test
     void ddlAutoValidate_matchesAll21EntitiesAnd5StoredGeneratedColumns() {
         assertThat(environment.getProperty("spring.jpa.hibernate.ddl-auto")).isEqualTo("validate");
-        assertThat(entityManagerFactory.getMetamodel().getEntities()).hasSize(21);
+        assertThat(entityManagerFactory.getMetamodel().getEntities()).hasSize(22);
 
         Long tableCount = jdbc.queryForObject(
                 """

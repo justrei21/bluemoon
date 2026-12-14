@@ -7,6 +7,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
@@ -16,12 +18,26 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
+import vn.bluemoon.apartment.entity.Apartment;
+import vn.bluemoon.apartment.entity.ApartmentStatus;
+import vn.bluemoon.apartment.entity.ApartmentType;
+import vn.bluemoon.apartment.repository.ApartmentRepository;
+import vn.bluemoon.apartment.repository.FloorRepository;
 import vn.bluemoon.config.AppProperties;
+import vn.bluemoon.household.entity.Household;
+import vn.bluemoon.household.entity.HouseholdStatus;
+import vn.bluemoon.household.repository.HouseholdRepository;
+import vn.bluemoon.resident.entity.Gender;
+import vn.bluemoon.resident.entity.ResidenceType;
+import vn.bluemoon.resident.entity.Resident;
+import vn.bluemoon.resident.entity.ResidentStatus;
+import vn.bluemoon.resident.repository.ResidentRepository;
 import vn.bluemoon.support.AbstractIntegrationTest;
 import vn.bluemoon.user.entity.User;
 import vn.bluemoon.user.entity.UserRole;
@@ -43,6 +59,11 @@ class SecurityPhase2FoundationIT extends AbstractIntegrationTest {
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private JwtService jwtService;
     @Autowired private AppProperties appProperties;
+    @Autowired private JdbcTemplate jdbcTemplate;
+    @Autowired private FloorRepository floorRepository;
+    @Autowired private ApartmentRepository apartmentRepository;
+    @Autowired private HouseholdRepository householdRepository;
+    @Autowired private ResidentRepository residentRepository;
 
     private String userToken;
     private String adminToken;
@@ -50,7 +71,11 @@ class SecurityPhase2FoundationIT extends AbstractIntegrationTest {
     @BeforeEach
     void setUp() {
         cleanup();
-        userToken = jwtService.generateToken(createUser("user", UserRole.USER).getId(), UserRole.USER, 0);
+        // Linked to an active household so implemented portal controllers get past PortalContextService.
+        User portalUser = createUser("user", UserRole.USER);
+        portalUser.setResident(createActiveResident());
+        userRepository.saveAndFlush(portalUser);
+        userToken = jwtService.generateToken(portalUser.getId(), UserRole.USER, 0);
         adminToken = jwtService.generateToken(createUser("admin", UserRole.ADMIN).getId(), UserRole.ADMIN, 0);
     }
 
@@ -82,9 +107,9 @@ class SecurityPhase2FoundationIT extends AbstractIntegrationTest {
                 () -> get("/api/portal/apartment"),
                 () -> get("/api/portal/bills/1"),
                 () -> patch("/api/portal/notifications/1/read"),
-                () -> post("/api/portal/bills/1/qr"),
-                () -> post("/api/portal/invoices/1/qr"),
-                () -> post("/api/portal/contributions/1/qr"));
+                () -> post("/api/portal/bills/999999999/qr"),
+                () -> post("/api/portal/invoices/999999999/qr"),
+                () -> post("/api/portal/contributions/999999999/qr"));
 
         for (Supplier<MockHttpServletRequestBuilder> call : portalCalls) {
             mockMvc.perform(call.get()).andExpect(status().isUnauthorized())
@@ -155,5 +180,36 @@ class SecurityPhase2FoundationIT extends AbstractIntegrationTest {
             userRepository.deleteAll(users);
             userRepository.flush();
         }
+        jdbcTemplate.update("DELETE FROM residents WHERE full_name LIKE ?", PREFIX + "%");
+        jdbcTemplate.update("DELETE FROM households WHERE code LIKE ?", PREFIX + "%");
+        jdbcTemplate.update("DELETE FROM apartments WHERE code LIKE ?", PREFIX + "%");
+    }
+
+    private Resident createActiveResident() {
+        Apartment apartment = new Apartment();
+        apartment.setFloor(floorRepository.findByNumber(6).orElseThrow());
+        apartment.setCode(PREFIX + "apt");
+        apartment.setArea(new BigDecimal("65.00"));
+        apartment.setType(ApartmentType.STANDARD);
+        apartment.setStatus(ApartmentStatus.OCCUPIED);
+        apartment = apartmentRepository.saveAndFlush(apartment);
+
+        Household household = new Household();
+        household.setApartment(apartment);
+        household.setCode(PREFIX + "hh");
+        household.setStatus(HouseholdStatus.ACTIVE);
+        household.setStartDate(LocalDate.of(2026, 1, 1));
+        household = householdRepository.saveAndFlush(household);
+
+        Resident resident = new Resident();
+        resident.setHousehold(household);
+        resident.setFullName(PREFIX + "resident");
+        resident.setDateOfBirth(LocalDate.of(1990, 5, 20));
+        resident.setGender(Gender.MALE);
+        resident.setPhone("0901112233");
+        resident.setRelationshipToHead("Chu ho");
+        resident.setResidenceType(ResidenceType.PERMANENT);
+        resident.setStatus(ResidentStatus.ACTIVE);
+        return residentRepository.saveAndFlush(resident);
     }
 }

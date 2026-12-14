@@ -2,5 +2,6 @@ package vn.bluemoon.payment.entity;
 
 public enum PaymentMethod {
     CASH,
-    BANK_TRANSFER
+    BANK_TRANSFER,
+    SEPAY
 }

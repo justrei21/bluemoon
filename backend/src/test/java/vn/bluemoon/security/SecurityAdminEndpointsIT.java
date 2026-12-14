@@ -106,6 +106,16 @@ class SecurityAdminEndpointsIT extends AbstractIntegrationTest {
                 assertThat(annotation.value()).contains("USER").contains("ADMIN");
                 continue;
             }
+            if ("PortalQrController".equals(targetClass.getSimpleName())) {
+                assertThat(annotation).isNotNull();
+                assertThat(annotation.value()).isEqualTo("hasRole('USER')");
+                continue;
+            }
+            if ("SePayWebhookController".equals(targetClass.getSimpleName())) {
+                // Authenticated by SePayWebhookAuthFilter (static API key), not by role.
+                assertThat(annotation).isNull();
+                continue;
+            }
             assertThat(NON_ADMIN_CONTROLLERS).doesNotContain(targetClass.getSimpleName());
             assertThat(annotation)
                     .as("Controller %s must declare @PreAuthorize(\"hasRole('ADMIN')\")", targetClass.getSimpleName())
@@ -114,7 +124,7 @@ class SecurityAdminEndpointsIT extends AbstractIntegrationTest {
             adminControllers.add(targetClass.getSimpleName());
         }
 
-        assertThat(adminControllers).hasSize(16);
+        assertThat(adminControllers).hasSize(17);
     }
 
     @Test
