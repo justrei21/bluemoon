@@ -105,9 +105,9 @@ class SecurityPhase2FoundationIT extends AbstractIntegrationTest {
                 () -> get("/api/portal/apartment"),
                 () -> get("/api/portal/bills/1"),
                 () -> patch("/api/portal/notifications/1/read"),
-                () -> post("/api/portal/bills/1/qr"),
-                () -> post("/api/portal/invoices/1/qr"),
-                () -> post("/api/portal/contributions/1/qr"));
+                () -> post("/api/portal/bills/999999999/qr"),
+                () -> post("/api/portal/invoices/999999999/qr"),
+                () -> post("/api/portal/contributions/999999999/qr"));
 
         for (Supplier<MockHttpServletRequestBuilder> call : portalCalls) {
             mockMvc.perform(call.get()).andExpect(status().isUnauthorized())

@@ -73,7 +73,8 @@ class GroupASchemaMappingIT extends AbstractIntegrationTest {
 
     @Test
     void all21EntitiesValidate_andGroupAMappingsGeneratedColumnsAndQueriesWork() {
-        assertThat(entityManagerFactory.getMetamodel().getEntities()).hasSizeGreaterThanOrEqualTo(23);
+        // Phase 1 + Phase 2 (Notification, NotificationRecipient, BankTransaction) + Phase 3 (Complaint, PasswordResetOtp).
+        assertThat(entityManagerFactory.getMetamodel().getEntities()).hasSize(26);
 
         Floor floor = getOrCreateFloor(10, FloorType.RESIDENTIAL);
         Apartment apartment = saveApartment(floor, "TST-10-01");

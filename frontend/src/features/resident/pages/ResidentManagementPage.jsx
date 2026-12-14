@@ -6,6 +6,8 @@ import {
   listAllHouseholds,
   listAllResidents,
 } from '../../../api/residentApi.js';
+import { exportResidentsReport } from '../../../api/reportApi.js';
+import ExportReportButton from '../../../components/ExportReportButton.jsx';
 import CreateResidentModal from '../components/CreateResidentModal.jsx';
 import RecordResidencyChangeModal from '../components/RecordResidencyChangeModal.jsx';
 import ResidencyChangesTab from '../components/ResidencyChangesTab.jsx';
@@ -178,6 +180,7 @@ export default function ResidentManagementPage() {
           </Text>
         </div>
         <Space wrap>
+          <ExportReportButton onExport={(format) => exportResidentsReport({ format })} />
           <Button
             icon={<HistoryOutlined />}
             onClick={() => setRecordingState({ open: true, resident: null })}

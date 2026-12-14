@@ -11,6 +11,8 @@ import {
   listContributionRecords, listContributions, listContributionTypes,
   recordContributionPayment, updateContributionType,
 } from '../../../api/contributionApi.js';
+import { exportContributionLedger } from '../../../api/reportApi.js';
+import ExportReportButton from '../../../components/ExportReportButton.jsx';
 import { formatCurrencyVnd, formatDate } from '../../../utils/format.js';
 
 const { Title, Text } = Typography;
@@ -182,6 +184,7 @@ function ContributionCampaignTab() {
           <Button size="small" onClick={() => openRecord(row)}>Ghi nhận</Button>
           {row.status === 'ACTIVE' && <Button size="small" onClick={() => handleClose(row.id)}>Đóng</Button>}
           {row.status === 'ACTIVE' && <Button size="small" danger onClick={() => handleCancel(row.id)}>Hủy</Button>}
+          <ExportReportButton size="small" onExport={(format) => exportContributionLedger(row.id, format)} />
         </Space>
       ),
     },

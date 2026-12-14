@@ -68,6 +68,8 @@ class SecurityAdminEndpointsIT extends AbstractIntegrationTest {
             new EndpointCase(HttpMethod.GET, "/api/contributions", true),
             new EndpointCase(HttpMethod.GET, "/api/statistics/contributions", true),
             new EndpointCase(HttpMethod.GET, "/api/admin/notifications", true),
+            new EndpointCase(HttpMethod.GET, "/api/admin/reconciliation/transactions", true),
+            new EndpointCase(HttpMethod.GET, "/api/admin/reports/residents?format=xlsx", false),
             new EndpointCase(HttpMethod.GET, "/api/admin/complaints", true));
 
     @Autowired private MockMvc mockMvc;
@@ -117,6 +119,8 @@ class SecurityAdminEndpointsIT extends AbstractIntegrationTest {
                 continue;
             }
             if ("SePayWebhookController".equals(targetClass.getSimpleName())) {
+                // Authenticated by SePayWebhookAuthFilter (static API key), not by role.
+                assertThat(annotation).isNull();
                 continue;
             }
             // Phase 3 (P3-02): anonymous forgot/reset password, protected by rate limit + OTP instead of roles.
@@ -132,9 +136,11 @@ class SecurityAdminEndpointsIT extends AbstractIntegrationTest {
             adminControllers.add(targetClass.getSimpleName());
         }
 
+        // 16 Phase 1 controllers + Phase 2 (notifications, SePay reconciliation, reports) + Phase 3 (complaints).
         assertThat(adminControllers)
-                .hasSizeGreaterThanOrEqualTo(18)
-                .contains("AdminNotificationController", "AdminComplaintController");
+                .hasSize(20)
+                .contains("AdminNotificationController", "AdminReconciliationController",
+                        "ReportController", "AdminComplaintController");
     }
 
     @Test

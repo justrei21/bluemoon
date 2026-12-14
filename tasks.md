@@ -1,4 +1,4 @@
-# TASKS.md — Kế hoạch triển khai Phase 1 (Nhóm 5 người: 3 + 2 song song)
+# TASKS.md — Kế hoạch triển khai Phase 1–3 (Nhóm 5 người: 3 + 2 song song)
 
 > Nguồn chuẩn: `SPEC.md` (ĐÃ DUYỆT) & `ARCHITECTURE.md`.
 > Quy tắc bắt buộc: đọc `AGENTS.md` trước khi làm mỗi task. Mỗi task làm trên nhánh riêng `feat/<ma-task>` và chỉ đánh dấu `[x]` khi build + test xanh.
@@ -247,6 +247,36 @@
   - Rà soát thủ công `frontend/src/api/` khớp 100% `docs/openapi.yaml` và Swagger UI; đảm bảo không có file thừa, không có `console.log` token.
   - Chạy toàn bộ cổng xác nhận Phase 1: `cd backend && ./mvnw verify` và `cd frontend && npm ci && npm run lint && npm test -- --run && npm run build`.
 - **Definition of Done:** Đạt **11/11 tiêu chí nghiệm thu Phase 1** trong `SPEC.md`, sẵn sàng demo hoặc mở Phase 2.
+
+---
+
+## PHASE 2 — CHẶT CHẼ & TRẢI NGHIỆM (`SPEC.md` Mục 3)
+
+| Mã | Nội dung | Nhánh / PR | Trạng thái |
+|---|---|---|---|
+| `P2-00` | Nền Phase 2: migration `V2`, Security portal/webhook, `PortalContextService`, contract | `feat/P2-phase2` | `[x]` |
+| `P2-G1` | Nhóm 1: Căn hộ của tôi, Thông báo (gồm thông báo thu tiền hằng tháng) | PR #34 → `feat/P2-phase2` | `[x]` |
+| `P2-2.1` | Nhóm 2: API cổng cư dân hoá đơn/đóng góp/lịch sử, xuất Excel/PDF | PR #35 → `main` | `[x]` |
+| `P2-2.2` | Nhóm 2: QR SePay, webhook, đối soát giao dịch | PR #35 → `main` | `[x]` |
+| `P2-2.3` | Nhóm 2: Giao diện hoá đơn & QR, lịch sử, đối soát, nút xuất báo cáo | PR #36 → `main` | `[x]` |
+
+## PHASE 3 — MỞ RỘNG
+
+| Mã | Nội dung | Nhánh / PR | Trạng thái |
+|---|---|---|---|
+| `P3-01` | Phản ánh cư dân (migration `V3`, portal + admin, AuditLog) | PR #40 → `feat/P2-phase2` | `[x]` |
+| `P3-02` | Quên / đặt lại mật khẩu bằng OTP email (migration `V4`, rate limit, mail) | PR #40 → `feat/P2-phase2` | `[x]` |
+| `P3-OPT` | Tuỳ chọn: Firebase push, xuất Word, sơ đồ chỗ đỗ (`ParkingSlot`) | — | `[ ]` không làm (tuỳ chọn) |
+
+### `[x] INT-02` — Cổng tích hợp Phase 2 + Phase 3
+- **Nhánh:** `feat/INT-02-phase2-phase3-gate` (từ `feat/P2-phase2`, merge `main` chứa Nhóm 2) → PR vào `dev`.
+- **Công việc:**
+  - Gộp Nhóm 1 + Nhóm 2 + Phase 3. Xung đột chỉ nằm ở test mốc schema/bảo mật.
+  - Chốt số lượng: **26 entity, 26 bảng** (`V1`–`V4`), **20 controller quản trị** có `@PreAuthorize("hasRole('ADMIN')")`; mọi controller `Portal*` có `hasRole('USER')`.
+  - Bổ sung mục menu admin "Đối soát giao dịch" (`/admin/reconciliation`) vốn có route nhưng thiếu menu.
+  - Đối soát `docs/openapi.yaml`: không trùng key/`operationId`, không `$ref` gãy.
+  - Chạy toàn bộ cổng xác nhận: `./mvnw clean verify` và `npm run lint && npm test -- --run && npm run build`.
+- **Definition of Done:** Toàn bộ cổng xanh; `dev` chứa đủ Phase 1 + 2 + 3 bắt buộc.
 
 ---
 
