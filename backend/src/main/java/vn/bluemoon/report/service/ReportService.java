@@ -59,7 +59,8 @@ public class ReportService {
         this.auditLogService = auditLogService;
     }
 
-    @Transactional(readOnly = true)
+    // Not readOnly: every export writes an EXPORT_REPORT AuditLog row in the same transaction.
+    @Transactional
     public byte[] residents(ReportFormat format, Long householdId,
                              ResidentStatus status, Long actorId) {
         List<Resident> residents = residentRepository.searchResidents(
@@ -73,12 +74,13 @@ public class ReportService {
                 safe(r.getIdentityNumber()), r.getRelationshipToHead(),
                 r.getResidenceType().name(), r.getStatus().name())).toList();
         auditLogService.log(actorId, "EXPORT_REPORT", "ResidentReport", null,
-                Map.of("format", format.name(), "householdId", householdId));
+                auditDetail("format", format.name(), "householdId", householdId));
         return export(format, "DANH SACH CU DAN", "Danh_sach_cu_dan",
                 headers, rows);
     }
 
-    @Transactional(readOnly = true)
+    // Not readOnly: every export writes an EXPORT_REPORT AuditLog row in the same transaction.
+    @Transactional
     public byte[] temporaryStays(ReportFormat format, LocalDate fromDate,
                                   LocalDate toDate, Long actorId) {
         PageRequest page = PageRequest.of(0, 100);
@@ -106,12 +108,13 @@ public class ReportService {
                     record.getDestination(), record.getStatus().name()));
         }
         auditLogService.log(actorId, "EXPORT_REPORT", "TemporaryStayReport", null,
-                Map.of("format", format.name(), "fromDate", fromDate, "toDate", toDate));
+                auditDetail("format", format.name(), "fromDate", fromDate, "toDate", toDate));
         return export(format, "DANH SACH TAM TRU TAM VANG", "Danh_sach_tam_tru_tam_vang",
                 headers, rows);
     }
 
-    @Transactional(readOnly = true)
+    // Not readOnly: every export writes an EXPORT_REPORT AuditLog row in the same transaction.
+    @Transactional
     public byte[] invoiceReceipt(ReportFormat format, Long invoiceId, Long actorId) {
         Invoice invoice = invoiceRepository.findById(invoiceId)
                 .orElseThrow(() -> new ResourceNotFoundException("Invoice not found: " + invoiceId));
@@ -132,7 +135,8 @@ public class ReportService {
                 "Bien_nhan_" + invoice.getNumber(), headers, rows);
     }
 
-    @Transactional(readOnly = true)
+    // Not readOnly: every export writes an EXPORT_REPORT AuditLog row in the same transaction.
+    @Transactional
     public byte[] contributionLedger(ReportFormat format, Long contributionId, Long actorId) {
         contributionRepository.findById(contributionId)
                 .orElseThrow(() -> new ResourceNotFoundException(
@@ -160,6 +164,17 @@ public class ReportService {
         return format == ReportFormat.pdf
                 ? PdfExporter.table(title, headers, rows)
                 : ExcelExporter.table(headers, rows);
+    }
+
+    /** Map.of rejects null values; optional filters are simply omitted from the audit detail. */
+    private static Map<String, Object> auditDetail(Object... keyValues) {
+        Map<String, Object> detail = new java.util.LinkedHashMap<>();
+        for (int i = 0; i + 1 < keyValues.length; i += 2) {
+            if (keyValues[i + 1] != null) {
+                detail.put((String) keyValues[i], keyValues[i + 1]);
+            }
+        }
+        return detail;
     }
 
     private static String amount(java.math.BigDecimal value) {
