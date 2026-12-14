@@ -17,6 +17,7 @@ import PaymentPage from '../features/payment/pages/PaymentPage.jsx';
 import ContributionPage from '../features/contribution/pages/ContributionPage.jsx';
 import StatisticsPage from '../features/statistics/pages/StatisticsPage.jsx';
 import DashboardPage from '../features/statistics/pages/DashboardPage.jsx';
+import ReconciliationPage from '../features/reconciliation/pages/ReconciliationPage.jsx';
 
 export const financeMenuItems = [
   {
@@ -97,5 +98,9 @@ export const financeAdminRoutes = [
   {
     path: 'statistics',
     element: <StatisticsPage />,
+  },
+  {
+    path: 'reconciliation',
+    element: <ReconciliationPage />,
   },
 ];

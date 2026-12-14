@@ -14,6 +14,8 @@ import {
 } from 'antd';
 import { useNavigate, useParams } from 'react-router-dom';
 import { cancelInvoice, getInvoice } from '../../../api/invoiceApi.js';
+import { exportInvoiceReceipt } from '../../../api/reportApi.js';
+import ExportReportButton from '../../../components/ExportReportButton.jsx';
 import { formatCurrencyVnd, formatDate, formatDateTime } from '../../../utils/format.js';
 
 const STATUS_COLORS = { UNPAID: 'orange', PAID: 'green', CANCELLED: 'red' };
@@ -91,6 +93,7 @@ export default function InvoiceDetailPage() {
             style={{ marginBottom: 16 }}
             extra={
               <Space>
+                <ExportReportButton onExport={(format) => exportInvoiceReceipt(invoice.id, format)} />
                 {invoice.status === 'UNPAID' && (
                   <>
                     <Button
