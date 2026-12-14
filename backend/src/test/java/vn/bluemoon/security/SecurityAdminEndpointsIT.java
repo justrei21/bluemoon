@@ -72,6 +72,7 @@ class SecurityAdminEndpointsIT extends AbstractIntegrationTest {
             new EndpointCase(HttpMethod.GET, "/api/admin/reports/residents?format=xlsx", false),
             new EndpointCase(HttpMethod.GET, "/api/admin/complaints", true));
 
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
     @Autowired private MockMvc mockMvc;
     @Autowired private ApplicationContext applicationContext;
     @Autowired private UserRepository userRepository;
@@ -198,6 +199,10 @@ class SecurityAdminEndpointsIT extends AbstractIntegrationTest {
     }
 
     private void cleanupUsers() {
+        // Admin report exports write EXPORT_REPORT audit rows referencing the test admin (FK on actor_user_id).
+        jdbcTemplate.update(
+                "DELETE a FROM audit_logs a JOIN users u ON u.id = a.actor_user_id WHERE u.username LIKE ?",
+                TEST_USER_PREFIX + "%");
         List<User> users = userRepository.findAll().stream()
                 .filter(u -> u.getUsername() != null && u.getUsername().startsWith(TEST_USER_PREFIX))
                 .toList();
