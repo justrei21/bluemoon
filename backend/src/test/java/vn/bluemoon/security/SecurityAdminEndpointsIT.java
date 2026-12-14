@@ -66,7 +66,11 @@ class SecurityAdminEndpointsIT extends AbstractIntegrationTest {
             new EndpointCase(HttpMethod.POST, "/api/payments/invoices/999999/mark-paid", false),
             new EndpointCase(HttpMethod.GET, "/api/contribution-types", true),
             new EndpointCase(HttpMethod.GET, "/api/contributions", true),
-            new EndpointCase(HttpMethod.GET, "/api/statistics/contributions", true));
+            new EndpointCase(HttpMethod.GET, "/api/statistics/contributions", true),
+            new EndpointCase(HttpMethod.GET, "/api/admin/notifications", true),
+            new EndpointCase(HttpMethod.GET, "/api/admin/reconciliation/transactions", true),
+            new EndpointCase(HttpMethod.GET, "/api/admin/reports/residents?format=xlsx", false),
+            new EndpointCase(HttpMethod.GET, "/api/admin/complaints", true));
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ApplicationContext applicationContext;
@@ -106,13 +110,21 @@ class SecurityAdminEndpointsIT extends AbstractIntegrationTest {
                 assertThat(annotation.value()).contains("USER").contains("ADMIN");
                 continue;
             }
-            if ("PortalQrController".equals(targetClass.getSimpleName())) {
-                assertThat(annotation).isNotNull();
+            if (targetClass.getSimpleName().startsWith("Portal")) {
+                assertThat(annotation)
+                        .as("Portal controller %s must declare @PreAuthorize(\"hasRole('USER')\")",
+                                targetClass.getSimpleName())
+                        .isNotNull();
                 assertThat(annotation.value()).isEqualTo("hasRole('USER')");
                 continue;
             }
             if ("SePayWebhookController".equals(targetClass.getSimpleName())) {
                 // Authenticated by SePayWebhookAuthFilter (static API key), not by role.
+                assertThat(annotation).isNull();
+                continue;
+            }
+            // Phase 3 (P3-02): anonymous forgot/reset password, protected by rate limit + OTP instead of roles.
+            if ("PasswordResetController".equals(targetClass.getSimpleName())) {
                 assertThat(annotation).isNull();
                 continue;
             }
@@ -124,7 +136,11 @@ class SecurityAdminEndpointsIT extends AbstractIntegrationTest {
             adminControllers.add(targetClass.getSimpleName());
         }
 
-        assertThat(adminControllers).hasSize(17);
+        // 16 Phase 1 controllers + Phase 2 (notifications, SePay reconciliation, reports) + Phase 3 (complaints).
+        assertThat(adminControllers)
+                .hasSize(20)
+                .contains("AdminNotificationController", "AdminReconciliationController",
+                        "ReportController", "AdminComplaintController");
     }
 
     @Test

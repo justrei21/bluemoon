@@ -5,6 +5,7 @@ import {
   DollarOutlined,
   FileTextOutlined,
   HeartOutlined,
+  SwapOutlined,
   ThunderboltOutlined,
   WalletOutlined,
 } from '@ant-design/icons';
@@ -54,6 +55,11 @@ export const financeMenuItems = [
     key: '/admin/contributions',
     icon: <HeartOutlined />,
     label: 'Quỹ & Đóng góp',
+  },
+  {
+    key: '/admin/reconciliation',
+    icon: <SwapOutlined />,
+    label: 'Đối soát giao dịch',
   },
   {
     key: '/admin/statistics',

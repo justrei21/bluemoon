@@ -2,6 +2,7 @@ package vn.bluemoon.billing.service;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -45,6 +46,29 @@ public class BillingService {
         this.invoiceItemRepository = invoiceItemRepository;
         this.auditLogService = auditLogService;
         this.clock = clock;
+    }
+
+    public record BilledPeriodHouseholds(
+            Long collectionPeriodId,
+            int year,
+            int month,
+            LocalDate dueDate,
+            List<Long> householdIds) {
+    }
+
+    @Transactional(readOnly = true)
+    public BilledPeriodHouseholds findBilledPeriodHouseholds(short year, byte month) {
+        CollectionPeriod period = collectionPeriodRepository.findByYearAndMonth(year, month)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        String.format("Collection period %02d/%d not found", month, year)));
+        List<Long> householdIds = billRepository.findDistinctHouseholdIdsByCollectionPeriodIdAndStatusNot(
+                period.getId(), BillStatus.CANCELLED);
+        return new BilledPeriodHouseholds(
+                period.getId(),
+                period.getYear().intValue(),
+                period.getMonth().intValue(),
+                period.getDueDate(),
+                householdIds);
     }
 
     @Transactional(readOnly = true)

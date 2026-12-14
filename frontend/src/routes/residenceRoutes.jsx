@@ -1,6 +1,7 @@
 import {
   ApartmentOutlined,
   AuditOutlined,
+  BellOutlined,
   CarOutlined,
   HomeOutlined,
   IdcardOutlined,
@@ -14,6 +15,7 @@ import LoginPage from '../features/auth/pages/LoginPage.jsx';
 import ProfilePage from '../features/auth/pages/ProfilePage.jsx';
 import RegisterPage from '../features/auth/pages/RegisterPage.jsx';
 import HouseholdManagementPage from '../features/household/pages/HouseholdManagementPage.jsx';
+import AdminNotificationsPage from '../features/notification/pages/AdminNotificationsPage.jsx';
 import ResidentManagementPage from '../features/resident/pages/ResidentManagementPage.jsx';
 import TemporaryStayPage from '../features/resident/pages/TemporaryStayPage.jsx';
 import UserManagementPage from '../features/user/pages/UserManagementPage.jsx';
@@ -49,6 +51,11 @@ export const residenceMenuItems = [
     key: '/admin/vehicles',
     icon: <CarOutlined />,
     label: 'Phương tiện',
+  },
+  {
+    key: '/admin/notifications',
+    icon: <BellOutlined />,
+    label: 'Thông báo',
   },
   {
     key: '/admin/audit-logs',
@@ -103,6 +110,10 @@ export const residenceAdminRoutes = [
   {
     path: 'vehicles',
     element: <VehicleManagementPage />,
+  },
+  {
+    path: 'notifications',
+    element: <AdminNotificationsPage />,
   },
   {
     path: 'audit-logs',

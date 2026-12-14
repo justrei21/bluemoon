@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,25 +46,25 @@ import vn.bluemoon.user.entity.UserStatus;
 import vn.bluemoon.user.repository.UserRepository;
 
 /**
- * P2-00: SePay webhook API-key gate and USER-only portal matchers (no business controllers exist yet,
- * so "allowed" means the request got past the security layer, i.e. neither 401 nor 403).
+ * P2-00: SePay webhook API-key gate and USER-only portal matchers.
  */
 @AutoConfigureMockMvc
 class SecurityPhase2FoundationIT extends AbstractIntegrationTest {
 
     private static final String PREFIX = "TST-p200-sec-";
+    private static final String CODE_PREFIX = "TST-P2S-";
     private static final String WEBHOOK = "/api/webhooks/sepay";
 
     @Autowired private MockMvc mockMvc;
-    @Autowired private UserRepository userRepository;
-    @Autowired private PasswordEncoder passwordEncoder;
-    @Autowired private JwtService jwtService;
-    @Autowired private AppProperties appProperties;
-    @Autowired private JdbcTemplate jdbcTemplate;
+    @Autowired private JdbcTemplate jdbc;
     @Autowired private FloorRepository floorRepository;
     @Autowired private ApartmentRepository apartmentRepository;
     @Autowired private HouseholdRepository householdRepository;
     @Autowired private ResidentRepository residentRepository;
+    @Autowired private UserRepository userRepository;
+    @Autowired private PasswordEncoder passwordEncoder;
+    @Autowired private JwtService jwtService;
+    @Autowired private AppProperties appProperties;
 
     private String userToken;
     private String adminToken;
@@ -71,12 +72,9 @@ class SecurityPhase2FoundationIT extends AbstractIntegrationTest {
     @BeforeEach
     void setUp() {
         cleanup();
-        // Linked to an active household so implemented portal controllers get past PortalContextService.
-        User portalUser = createUser("user", UserRole.USER);
-        portalUser.setResident(createActiveResident());
-        userRepository.saveAndFlush(portalUser);
-        userToken = jwtService.generateToken(portalUser.getId(), UserRole.USER, 0);
-        adminToken = jwtService.generateToken(createUser("admin", UserRole.ADMIN).getId(), UserRole.ADMIN, 0);
+        Resident linkedResident = createActiveLinkedResident();
+        userToken = jwtService.generateToken(createUser("user", UserRole.USER, linkedResident).getId(), UserRole.USER, 0);
+        adminToken = jwtService.generateToken(createUser("admin", UserRole.ADMIN, null).getId(), UserRole.ADMIN, 0);
     }
 
     @AfterEach
@@ -158,7 +156,35 @@ class SecurityPhase2FoundationIT extends AbstractIntegrationTest {
         return builder.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
     }
 
-    private User createUser(String name, UserRole role) {
+    private Resident createActiveLinkedResident() {
+        String s = UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+        Apartment apt = new Apartment();
+        apt.setFloor(floorRepository.findByNumber(6).orElseThrow());
+        apt.setCode(CODE_PREFIX + s);
+        apt.setArea(new BigDecimal("65.00"));
+        apt.setType(ApartmentType.STANDARD);
+        apt.setStatus(ApartmentStatus.OCCUPIED);
+        apt = apartmentRepository.saveAndFlush(apt);
+
+        Household hh = new Household();
+        hh.setApartment(apt);
+        hh.setCode(CODE_PREFIX + "H-" + s);
+        hh.setStatus(HouseholdStatus.ACTIVE);
+        hh.setStartDate(LocalDate.of(2026, 1, 1));
+        hh = householdRepository.saveAndFlush(hh);
+
+        Resident r = new Resident();
+        r.setHousehold(hh);
+        r.setFullName(CODE_PREFIX + "Res-" + s);
+        r.setDateOfBirth(LocalDate.of(1990, 1, 1));
+        r.setGender(Gender.MALE);
+        r.setRelationshipToHead("Chu ho");
+        r.setResidenceType(ResidenceType.PERMANENT);
+        r.setStatus(ResidentStatus.ACTIVE);
+        return residentRepository.saveAndFlush(r);
+    }
+
+    private User createUser(String name, UserRole role, Resident resident) {
         String username = PREFIX + name;
         User user = new User();
         user.setUsername(username);
@@ -169,47 +195,14 @@ class SecurityPhase2FoundationIT extends AbstractIntegrationTest {
         user.setRole(role);
         user.setStatus(UserStatus.ACTIVE);
         user.setTokenVersion(0);
+        user.setResident(resident);
         return userRepository.saveAndFlush(user);
     }
 
     private void cleanup() {
-        List<User> users = userRepository.findAll().stream()
-                .filter(u -> u.getUsername() != null && u.getUsername().startsWith(PREFIX))
-                .toList();
-        if (!users.isEmpty()) {
-            userRepository.deleteAll(users);
-            userRepository.flush();
-        }
-        jdbcTemplate.update("DELETE FROM residents WHERE full_name LIKE ?", PREFIX + "%");
-        jdbcTemplate.update("DELETE FROM households WHERE code LIKE ?", PREFIX + "%");
-        jdbcTemplate.update("DELETE FROM apartments WHERE code LIKE ?", PREFIX + "%");
-    }
-
-    private Resident createActiveResident() {
-        Apartment apartment = new Apartment();
-        apartment.setFloor(floorRepository.findByNumber(6).orElseThrow());
-        apartment.setCode(PREFIX + "apt");
-        apartment.setArea(new BigDecimal("65.00"));
-        apartment.setType(ApartmentType.STANDARD);
-        apartment.setStatus(ApartmentStatus.OCCUPIED);
-        apartment = apartmentRepository.saveAndFlush(apartment);
-
-        Household household = new Household();
-        household.setApartment(apartment);
-        household.setCode(PREFIX + "hh");
-        household.setStatus(HouseholdStatus.ACTIVE);
-        household.setStartDate(LocalDate.of(2026, 1, 1));
-        household = householdRepository.saveAndFlush(household);
-
-        Resident resident = new Resident();
-        resident.setHousehold(household);
-        resident.setFullName(PREFIX + "resident");
-        resident.setDateOfBirth(LocalDate.of(1990, 5, 20));
-        resident.setGender(Gender.MALE);
-        resident.setPhone("0901112233");
-        resident.setRelationshipToHead("Chu ho");
-        resident.setResidenceType(ResidenceType.PERMANENT);
-        resident.setStatus(ResidentStatus.ACTIVE);
-        return residentRepository.saveAndFlush(resident);
+        jdbc.update("DELETE FROM users WHERE username LIKE ?", PREFIX + "%");
+        jdbc.update("DELETE FROM residents WHERE full_name LIKE ?", CODE_PREFIX + "%");
+        jdbc.update("DELETE FROM households WHERE code LIKE ?", CODE_PREFIX + "%");
+        jdbc.update("DELETE FROM apartments WHERE code LIKE ?", CODE_PREFIX + "%");
     }
 }

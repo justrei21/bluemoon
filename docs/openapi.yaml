@@ -57,6 +57,9 @@ tags:
     description: '[Phase 2 — Nhóm 2] Sinh mã QR thanh toán, nhận SePay Webhook và đối soát giao dịch ngân hàng'
   - name: Reports Export
     description: '[Phase 2 — Nhóm 2] Xuất báo cáo Excel (.xlsx) và PDF (.pdf) tiếng Việt'
+  # --- Phase 3 Tags ---
+  - name: Complaints
+    description: '[Phase 3 — P3-01] Phản ánh của cư dân và xử lý phản ánh của Ban quản trị'
 
 components:
   securitySchemes:
@@ -3520,6 +3523,118 @@ components:
                 totalItems: { type: integer, format: int64 }
                 totalPages: { type: integer }
 
+    # ===== Phase 3 — P3-01 Complaints =====
+    ComplaintStatus:
+      type: string
+      enum: [OPEN, IN_PROGRESS, RESOLVED, CLOSED]
+
+    ComplaintCategory:
+      type: string
+      enum: [FACILITY, SECURITY, HYGIENE, NOISE, FEE, OTHER]
+
+    ForgotPasswordRequest:
+      type: object
+      additionalProperties: false
+      description: Phase 3 (P3-02). Email chỉ dùng để đối chiếu với email đã lưu của tài khoản (không dùng để gửi tới địa chỉ khác).
+      required:
+        - username
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 50
+          example: resident01
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          nullable: true
+          example: resident01@example.com
+
+    ResetPasswordRequest:
+      type: object
+      additionalProperties: false
+      description: Phase 3 (P3-02). OTP gồm đúng 6 chữ số, hiệu lực 5 phút, dùng 1 lần, khoá sau 5 lần nhập sai.
+      required:
+        - username
+        - otp
+        - newPassword
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 50
+          example: resident01
+        otp:
+          type: string
+          pattern: '^\d{6}$'
+          example: '123456'
+        newPassword:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 72
+          example: NewSecret123!
+
+    CreateComplaintRequest:
+      type: object
+      additionalProperties: false
+      description: Whitelist — không có `householdId`, `userId`, `status` (server tự gán từ `PortalContextService`). Trường lạ bị từ chối `400`.
+      required: [title, content, category]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        content: { type: string, minLength: 1, maxLength: 5000 }
+        category: { $ref: '#/components/schemas/ComplaintCategory' }
+
+    UpdateComplaintRequest:
+      type: object
+      additionalProperties: false
+      description: Không cho chuyển về `OPEN`; `RESOLVED`/`CLOSED` bắt buộc đã có `adminResponse`; phản ánh `CLOSED` không sửa được (`409`).
+      required: [status]
+      properties:
+        status: { $ref: '#/components/schemas/ComplaintStatus' }
+        adminResponse: { type: string, maxLength: 5000, nullable: true }
+
+    ComplaintResponse:
+      type: object
+      required: [id, householdId, createdByUserId, title, content, category, status, createdAt, updatedAt]
+      properties:
+        id: { type: integer, format: int64 }
+        householdId: { type: integer, format: int64 }
+        apartmentCode: { type: string, maxLength: 20, nullable: true }
+        createdByUserId: { type: integer, format: int64 }
+        title: { type: string, maxLength: 200 }
+        content: { type: string }
+        category: { $ref: '#/components/schemas/ComplaintCategory' }
+        status: { $ref: '#/components/schemas/ComplaintStatus' }
+        adminResponse: { type: string, nullable: true }
+        handledByUserId: { type: integer, format: int64, nullable: true }
+        handledAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    ApiComplaintResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/ComplaintResponse' }
+
+    ApiPageComplaintResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [items, page, size, totalItems, totalPages]
+              properties:
+                items: { type: array, items: { $ref: '#/components/schemas/ComplaintResponse' } }
+                page: { type: integer }
+                size: { type: integer }
+                totalItems: { type: integer, format: int64 }
+                totalPages: { type: integer }
+
 paths:
   # =========================================================================
   # GROUP B: Auth, Profile, Admin Users, Audit, Apartments, Households, Residents, Vehicles
@@ -3581,6 +3696,68 @@ paths:
           $ref: '#/components/responses/BadRequest400'
         '401':
           $ref: '#/components/responses/Unauthorized401'
+        '429':
+          $ref: '#/components/responses/RateLimited429'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/auth/forgot-password:
+    post:
+      tags: [Auth]
+      operationId: forgotPassword
+      summary: Yêu cầu mã OTP đặt lại mật khẩu qua email (Phase 3)
+      description: |
+        Vai trò cho phép: Public (ẩn danh). Giới hạn tần suất theo IP (mặc định 5 request/15 phút → `429`).
+        Email nhận mã luôn lấy từ tài khoản trong DB theo `username`; nếu client gửi `email` thì phải khớp (không phân biệt hoa thường).
+        Chỉ tài khoản `ACTIVE` mới được cấp mã. Phản hồi **luôn trung lập** (cùng `200` và cùng thông điệp) dù tài khoản không tồn tại,
+        không `ACTIVE` hay email không khớp. Mã cũ chưa dùng bị vô hiệu khi cấp mã mới; OTP chỉ lưu dạng hash và không bao giờ có trong response/log.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForgotPasswordRequest'
+      responses:
+        '200':
+          description: Phản hồi trung lập
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiEmptyResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '429':
+          $ref: '#/components/responses/RateLimited429'
+        '500':
+          $ref: '#/components/responses/InternalError500'
+
+  /api/auth/reset-password:
+    post:
+      tags: [Auth]
+      operationId: resetPassword
+      summary: Đặt lại mật khẩu bằng mã OTP (Phase 3)
+      description: |
+        Vai trò cho phép: Public (ẩn danh). Giới hạn tần suất theo IP (mặc định 5 request/15 phút → `429`).
+        Mọi lỗi OTP (sai, hết hạn, đã dùng, đã khoá sau 5 lần sai, tài khoản không hợp lệ) trả cùng `400 BUSINESS_RULE`.
+        Thành công: trong cùng transaction băm BCrypt mật khẩu mới, đánh dấu OTP đã dùng và tăng `tokenVersion`
+        (mọi JWT cũ bị thu hồi → `401`). Người dùng phải đăng nhập lại.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordRequest'
+      responses:
+        '200':
+          description: Đặt lại mật khẩu thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiEmptyResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
         '429':
           $ref: '#/components/responses/RateLimited429'
         '500':
@@ -6753,3 +6930,109 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized401' }
         '403': { $ref: '#/components/responses/Forbidden403' }
         '404': { $ref: '#/components/responses/NotFound404' }
+
+  # =========================================================================
+  # PHASE 3 — P3-01: Complaints (Phản ánh cư dân)
+  # =========================================================================
+  /api/portal/complaints:
+    get:
+      tags: [Complaints]
+      operationId: listMyPortalComplaints
+      summary: Danh sách phản ánh của hộ hiện tại
+      description: Chỉ `USER` có liên kết hợp lệ qua `PortalContextService` (chưa liên kết → `403`). Chỉ trả phản ánh thuộc `PortalContext.householdId`.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/ComplaintStatus' }
+      responses:
+        '200': { description: Danh sách phản ánh của hộ, content: { application/json: { schema: { $ref: '#/components/schemas/ApiPageComplaintResponse' } } } }
+        '400': { $ref: '#/components/responses/BadRequest400' }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+        '403': { $ref: '#/components/responses/Forbidden403' }
+    post:
+      tags: [Complaints]
+      operationId: createMyPortalComplaint
+      summary: Gửi phản ánh mới
+      description: Chỉ `USER`. `householdId` và người tạo gán cứng từ `PortalContextService.resolve(principal.userId())`; trạng thái khởi tạo `OPEN`.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CreateComplaintRequest' } } }
+      responses:
+        '201': { description: Đã gửi phản ánh, content: { application/json: { schema: { $ref: '#/components/schemas/ApiComplaintResponse' } } } }
+        '400': { $ref: '#/components/responses/BadRequest400' }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+        '403': { $ref: '#/components/responses/Forbidden403' }
+
+  /api/portal/complaints/{id}:
+    get:
+      tags: [Complaints]
+      operationId: getMyPortalComplaint
+      summary: Xem chi tiết một phản ánh của hộ
+      description: Chỉ `USER`. Trả `404` nếu phản ánh không thuộc `PortalContext.householdId`.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200': { description: Chi tiết phản ánh, content: { application/json: { schema: { $ref: '#/components/schemas/ApiComplaintResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+        '403': { $ref: '#/components/responses/Forbidden403' }
+        '404': { $ref: '#/components/responses/NotFound404' }
+
+  /api/admin/complaints:
+    get:
+      tags: [Complaints]
+      operationId: listAdminComplaints
+      summary: Danh sách phản ánh toàn chung cư
+      description: Chỉ `ADMIN` (2 lớp bảo vệ). Lọc theo `status`, tìm `keyword` trong tiêu đề/nội dung; mã căn hộ lấy qua `HouseholdQueryService`.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/ComplaintStatus' }
+        - name: keyword
+          in: query
+          schema: { type: string, maxLength: 100 }
+      responses:
+        '200': { description: Danh sách phản ánh phân trang, content: { application/json: { schema: { $ref: '#/components/schemas/ApiPageComplaintResponse' } } } }
+        '400': { $ref: '#/components/responses/BadRequest400' }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+        '403': { $ref: '#/components/responses/Forbidden403' }
+
+  /api/admin/complaints/{id}:
+    get:
+      tags: [Complaints]
+      operationId: getAdminComplaint
+      summary: Xem chi tiết phản ánh (Admin)
+      description: Chỉ `ADMIN`.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200': { description: Chi tiết phản ánh, content: { application/json: { schema: { $ref: '#/components/schemas/ApiComplaintResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+        '403': { $ref: '#/components/responses/Forbidden403' }
+        '404': { $ref: '#/components/responses/NotFound404' }
+    patch:
+      tags: [Complaints]
+      operationId: updateAdminComplaint
+      summary: Tiếp nhận / cập nhật trạng thái và phản hồi phản ánh
+      description: Chỉ `ADMIN`. Khoá dòng, ghi `handledBy`, `handledAt` và `AuditLog` (`COMPLAINT_UPDATE`) trong cùng transaction.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/UpdateComplaintRequest' } } }
+      responses:
+        '200': { description: Đã cập nhật phản ánh, content: { application/json: { schema: { $ref: '#/components/schemas/ApiComplaintResponse' } } } }
+        '400': { $ref: '#/components/responses/BadRequest400' }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+        '403': { $ref: '#/components/responses/Forbidden403' }
+        '404': { $ref: '#/components/responses/NotFound404' }
+        '409': { $ref: '#/components/responses/Conflict409' }

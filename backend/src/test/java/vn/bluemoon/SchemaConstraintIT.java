@@ -37,7 +37,8 @@ class SchemaConstraintIT extends AbstractIntegrationTest {
     @Test
     void ddlAutoValidate_matchesAll21EntitiesAnd5StoredGeneratedColumns() {
         assertThat(environment.getProperty("spring.jpa.hibernate.ddl-auto")).isEqualTo("validate");
-        assertThat(entityManagerFactory.getMetamodel().getEntities()).hasSize(22);
+        // Phase 1 + Phase 2 (Notification, NotificationRecipient, BankTransaction) + Phase 3 (Complaint, PasswordResetOtp).
+        assertThat(entityManagerFactory.getMetamodel().getEntities()).hasSize(26);
 
         Long tableCount = jdbc.queryForObject(
                 """
@@ -46,7 +47,7 @@ class SchemaConstraintIT extends AbstractIntegrationTest {
                   AND LOWER(table_name) <> 'flyway_schema_history'
                 """,
                 Long.class);
-        assertThat(tableCount).isEqualTo(24L);
+        assertThat(tableCount).isEqualTo(26L);
 
         List<String> storedGeneratedCols = jdbc.queryForList(
                 """
