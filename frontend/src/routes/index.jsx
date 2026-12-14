@@ -6,6 +6,7 @@ import AuthLayout from '../layouts/AuthLayout.jsx';
 import UserLayout from '../layouts/UserLayout.jsx';
 import { getAuthSession } from '../utils/authStorage.js';
 import { financeAdminRoutes } from './financeRoutes.jsx';
+import { phase3AdminRoutes, phase3PortalRoutes } from './phase3Routes.jsx';
 import { portalFinanceRoutes } from './portalFinanceRoutes.jsx';
 import { portalResidenceRoutes } from './portalResidenceRoutes.jsx';
 import {
@@ -83,6 +84,9 @@ export default function AppRoutes() {
         {residenceAdminRoutes.map((route) => (
           <Route key={route.path} path={route.path} element={route.element} />
         ))}
+        {phase3AdminRoutes.map((route) => (
+          <Route key={route.path} path={route.path} element={route.element} />
+        ))}
       </Route>
 
       <Route
@@ -96,6 +100,9 @@ export default function AppRoutes() {
           <Route key={route.path} path={route.path} element={route.element} />
         ))}
         {portalFinanceRoutes.map((route) => (
+          <Route key={route.path} path={route.path} element={route.element} />
+        ))}
+        {phase3PortalRoutes.map((route) => (
           <Route key={route.path} path={route.path} element={route.element} />
         ))}
       </Route>

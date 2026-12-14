@@ -57,6 +57,9 @@ tags:
     description: '[Phase 2 — Nhóm 2] Sinh mã QR thanh toán, nhận SePay Webhook và đối soát giao dịch ngân hàng'
   - name: Reports Export
     description: '[Phase 2 — Nhóm 2] Xuất báo cáo Excel (.xlsx) và PDF (.pdf) tiếng Việt'
+  # --- Phase 3 Tags ---
+  - name: Complaints
+    description: '[Phase 3 — P3-01] Phản ánh của cư dân và xử lý phản ánh của Ban quản trị'
 
 components:
   securitySchemes:
@@ -3520,6 +3523,74 @@ components:
                 totalItems: { type: integer, format: int64 }
                 totalPages: { type: integer }
 
+    # ===== Phase 3 — P3-01 Complaints =====
+    ComplaintStatus:
+      type: string
+      enum: [OPEN, IN_PROGRESS, RESOLVED, CLOSED]
+
+    ComplaintCategory:
+      type: string
+      enum: [FACILITY, SECURITY, HYGIENE, NOISE, FEE, OTHER]
+
+    CreateComplaintRequest:
+      type: object
+      additionalProperties: false
+      description: Whitelist — không có `householdId`, `userId`, `status` (server tự gán từ `PortalContextService`). Trường lạ bị từ chối `400`.
+      required: [title, content, category]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        content: { type: string, minLength: 1, maxLength: 5000 }
+        category: { $ref: '#/components/schemas/ComplaintCategory' }
+
+    UpdateComplaintRequest:
+      type: object
+      additionalProperties: false
+      description: Không cho chuyển về `OPEN`; `RESOLVED`/`CLOSED` bắt buộc đã có `adminResponse`; phản ánh `CLOSED` không sửa được (`409`).
+      required: [status]
+      properties:
+        status: { $ref: '#/components/schemas/ComplaintStatus' }
+        adminResponse: { type: string, maxLength: 5000, nullable: true }
+
+    ComplaintResponse:
+      type: object
+      required: [id, householdId, createdByUserId, title, content, category, status, createdAt, updatedAt]
+      properties:
+        id: { type: integer, format: int64 }
+        householdId: { type: integer, format: int64 }
+        apartmentCode: { type: string, maxLength: 20, nullable: true }
+        createdByUserId: { type: integer, format: int64 }
+        title: { type: string, maxLength: 200 }
+        content: { type: string }
+        category: { $ref: '#/components/schemas/ComplaintCategory' }
+        status: { $ref: '#/components/schemas/ComplaintStatus' }
+        adminResponse: { type: string, nullable: true }
+        handledByUserId: { type: integer, format: int64, nullable: true }
+        handledAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    ApiComplaintResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/ComplaintResponse' }
+
+    ApiPageComplaintResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseEnvelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [items, page, size, totalItems, totalPages]
+              properties:
+                items: { type: array, items: { $ref: '#/components/schemas/ComplaintResponse' } }
+                page: { type: integer }
+                size: { type: integer }
+                totalItems: { type: integer, format: int64 }
+                totalPages: { type: integer }
+
 paths:
   # =========================================================================
   # GROUP B: Auth, Profile, Admin Users, Audit, Apartments, Households, Residents, Vehicles
@@ -6753,3 +6824,109 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized401' }
         '403': { $ref: '#/components/responses/Forbidden403' }
         '404': { $ref: '#/components/responses/NotFound404' }
+
+  # =========================================================================
+  # PHASE 3 — P3-01: Complaints (Phản ánh cư dân)
+  # =========================================================================
+  /api/portal/complaints:
+    get:
+      tags: [Complaints]
+      operationId: listMyPortalComplaints
+      summary: Danh sách phản ánh của hộ hiện tại
+      description: Chỉ `USER` có liên kết hợp lệ qua `PortalContextService` (chưa liên kết → `403`). Chỉ trả phản ánh thuộc `PortalContext.householdId`.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/ComplaintStatus' }
+      responses:
+        '200': { description: Danh sách phản ánh của hộ, content: { application/json: { schema: { $ref: '#/components/schemas/ApiPageComplaintResponse' } } } }
+        '400': { $ref: '#/components/responses/BadRequest400' }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+        '403': { $ref: '#/components/responses/Forbidden403' }
+    post:
+      tags: [Complaints]
+      operationId: createMyPortalComplaint
+      summary: Gửi phản ánh mới
+      description: Chỉ `USER`. `householdId` và người tạo gán cứng từ `PortalContextService.resolve(principal.userId())`; trạng thái khởi tạo `OPEN`.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CreateComplaintRequest' } } }
+      responses:
+        '201': { description: Đã gửi phản ánh, content: { application/json: { schema: { $ref: '#/components/schemas/ApiComplaintResponse' } } } }
+        '400': { $ref: '#/components/responses/BadRequest400' }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+        '403': { $ref: '#/components/responses/Forbidden403' }
+
+  /api/portal/complaints/{id}:
+    get:
+      tags: [Complaints]
+      operationId: getMyPortalComplaint
+      summary: Xem chi tiết một phản ánh của hộ
+      description: Chỉ `USER`. Trả `404` nếu phản ánh không thuộc `PortalContext.householdId`.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200': { description: Chi tiết phản ánh, content: { application/json: { schema: { $ref: '#/components/schemas/ApiComplaintResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+        '403': { $ref: '#/components/responses/Forbidden403' }
+        '404': { $ref: '#/components/responses/NotFound404' }
+
+  /api/admin/complaints:
+    get:
+      tags: [Complaints]
+      operationId: listAdminComplaints
+      summary: Danh sách phản ánh toàn chung cư
+      description: Chỉ `ADMIN` (2 lớp bảo vệ). Lọc theo `status`, tìm `keyword` trong tiêu đề/nội dung; mã căn hộ lấy qua `HouseholdQueryService`.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/ComplaintStatus' }
+        - name: keyword
+          in: query
+          schema: { type: string, maxLength: 100 }
+      responses:
+        '200': { description: Danh sách phản ánh phân trang, content: { application/json: { schema: { $ref: '#/components/schemas/ApiPageComplaintResponse' } } } }
+        '400': { $ref: '#/components/responses/BadRequest400' }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+        '403': { $ref: '#/components/responses/Forbidden403' }
+
+  /api/admin/complaints/{id}:
+    get:
+      tags: [Complaints]
+      operationId: getAdminComplaint
+      summary: Xem chi tiết phản ánh (Admin)
+      description: Chỉ `ADMIN`.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200': { description: Chi tiết phản ánh, content: { application/json: { schema: { $ref: '#/components/schemas/ApiComplaintResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+        '403': { $ref: '#/components/responses/Forbidden403' }
+        '404': { $ref: '#/components/responses/NotFound404' }
+    patch:
+      tags: [Complaints]
+      operationId: updateAdminComplaint
+      summary: Tiếp nhận / cập nhật trạng thái và phản hồi phản ánh
+      description: Chỉ `ADMIN`. Khoá dòng, ghi `handledBy`, `handledAt` và `AuditLog` (`COMPLAINT_UPDATE`) trong cùng transaction.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/UpdateComplaintRequest' } } }
+      responses:
+        '200': { description: Đã cập nhật phản ánh, content: { application/json: { schema: { $ref: '#/components/schemas/ApiComplaintResponse' } } } }
+        '400': { $ref: '#/components/responses/BadRequest400' }
+        '401': { $ref: '#/components/responses/Unauthorized401' }
+        '403': { $ref: '#/components/responses/Forbidden403' }
+        '404': { $ref: '#/components/responses/NotFound404' }
+        '409': { $ref: '#/components/responses/Conflict409' }
