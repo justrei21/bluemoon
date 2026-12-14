@@ -6,7 +6,6 @@ import {
   HomeOutlined,
   KeyOutlined,
   LogoutOutlined,
-  MessageOutlined,
   UserOutlined,
 } from '@ant-design/icons';
 import { Button, Layout, Space, Tag, Typography } from 'antd';
@@ -26,7 +25,6 @@ const PORTAL_NAV_ITEMS = [
   { path: '/portal/bills', label: 'Hóa đơn & Đóng góp', icon: <FileTextOutlined /> },
   { path: '/portal/history', label: 'Lịch sử', icon: <HistoryOutlined /> },
   { path: '/portal/notifications', label: 'Thông báo', icon: <BellOutlined /> },
-  { path: '/portal/complaints', label: 'Phản ánh', icon: <MessageOutlined /> },
 ];
 
 export default function UserLayout() {

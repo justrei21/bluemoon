@@ -27,8 +27,6 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     private static final String LOGIN_PATH = "/api/auth/login";
     private static final String REGISTER_PATH = "/api/auth/register";
-    private static final String FORGOT_PASSWORD_PATH = "/api/auth/forgot-password";
-    private static final String RESET_PASSWORD_PATH = "/api/auth/reset-password";
     private static final long MAX_CACHE_ENTRIES = 50_000L;
 
     private final ClientIpResolver clientIpResolver;
@@ -37,9 +35,6 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private final int registerMaxRequests;
     private final Cache<String, AtomicInteger> loginIpCounters;
     private final Cache<String, AtomicInteger> registerIpCounters;
-    private final int passwordResetMaxRequests;
-    /** Keyed by {@code path|ip} so forgot and reset requests have separate budgets per client. */
-    private final Cache<String, AtomicInteger> passwordResetCounters;
 
     @Autowired
     public RateLimitFilter(
@@ -73,12 +68,6 @@ public class RateLimitFilter extends OncePerRequestFilter {
                 .expireAfterWrite(Duration.ofMinutes(rateLimit.getRegisterWindowMinutes()))
                 .maximumSize(MAX_CACHE_ENTRIES)
                 .build();
-        this.passwordResetMaxRequests = rateLimit.getPasswordResetMaxRequests();
-        this.passwordResetCounters = Caffeine.newBuilder()
-                .ticker(ticker)
-                .expireAfterWrite(Duration.ofMinutes(rateLimit.getPasswordResetWindowMinutes()))
-                .maximumSize(MAX_CACHE_ENTRIES)
-                .build();
     }
 
     @Override
@@ -87,7 +76,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
             return true;
         }
         String path = extractApplicationPath(request);
-        return !LOGIN_PATH.equals(path) && !REGISTER_PATH.equals(path) && !isPasswordResetPath(path);
+        return !LOGIN_PATH.equals(path) && !REGISTER_PATH.equals(path);
     }
 
     @Override
@@ -98,15 +87,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
         String path = extractApplicationPath(request);
         String clientIp = clientIpResolver.resolve(request);
 
-        boolean exceeded;
-        if (LOGIN_PATH.equals(path)) {
-            exceeded = incrementAndCheckExceeded(loginIpCounters, clientIp, loginIpMaxAttempts);
-        } else if (isPasswordResetPath(path)) {
-            exceeded = incrementAndCheckExceeded(
-                    passwordResetCounters, path + "|" + clientIp, passwordResetMaxRequests);
-        } else {
-            exceeded = incrementAndCheckExceeded(registerIpCounters, clientIp, registerMaxRequests);
-        }
+        boolean exceeded = LOGIN_PATH.equals(path)
+                ? incrementAndCheckExceeded(loginIpCounters, clientIp, loginIpMaxAttempts)
+                : incrementAndCheckExceeded(registerIpCounters, clientIp, registerMaxRequests);
 
         if (exceeded) {
             apiErrorWriter.write(
@@ -118,10 +101,6 @@ public class RateLimitFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
-    }
-
-    private static boolean isPasswordResetPath(String path) {
-        return FORGOT_PASSWORD_PATH.equals(path) || RESET_PASSWORD_PATH.equals(path);
     }
 
     private static boolean incrementAndCheckExceeded(

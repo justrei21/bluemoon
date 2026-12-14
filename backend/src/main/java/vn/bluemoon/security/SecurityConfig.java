@@ -67,9 +67,6 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> {
                     auth.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll();
                     auth.requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll();
-                    // Phase 3 (P3-02): anonymous password reset, guarded by RateLimitFilter and OTP rules.
-                    auth.requestMatchers(HttpMethod.POST,
-                            "/api/auth/forgot-password", "/api/auth/reset-password").permitAll();
                     // Webhook is authenticated by SePayWebhookAuthFilter (static API key) before this rule runs.
                     auth.requestMatchers(HttpMethod.POST, "/api/webhooks/sepay").permitAll();
                     auth.requestMatchers("/api/admin/**").hasRole("ADMIN");
@@ -92,8 +89,6 @@ public class SecurityConfig {
                             "/api/portal/bills/*/qr",
                             "/api/portal/invoices/*/qr",
                             "/api/portal/contributions/*/qr").hasRole("USER");
-                    // Phase 3 (P3-01): residents submit complaints for their own household only.
-                    auth.requestMatchers(HttpMethod.POST, "/api/portal/complaints").hasRole("USER");
                     if (isDevProfile) {
                         auth.requestMatchers(
                                 HttpMethod.GET,

@@ -45,7 +45,7 @@ describe('Phase 2 portal routing and UserLayout navigation', () => {
     sessionStorage.clear();
   });
 
-  it('redirects authenticated USER from / to /portal/apartment and shows the portal nav buttons', () => {
+  it('redirects authenticated USER from / to /portal/apartment and shows 4 portal nav buttons', () => {
     setAuthSession(createFakeJwt('USER'), { id: 10, username: 'cu_dan', fullName: 'Cư dân A', role: 'USER' });
 
     render(
@@ -58,7 +58,6 @@ describe('Phase 2 portal routing and UserLayout navigation', () => {
     expect(screen.queryByRole('button', { name: /Hóa đơn & Đóng góp/i })).not.toBeNull();
     expect(screen.queryByRole('button', { name: /Lịch sử/i })).not.toBeNull();
     expect(screen.queryByRole('button', { name: /Thông báo/i })).not.toBeNull();
-    expect(screen.queryByRole('button', { name: /Phản ánh/i })).not.toBeNull();
     expect(screen.queryByRole('button', { name: /Trang quản trị/i })).toBeNull();
   });
 
