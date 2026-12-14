@@ -67,6 +67,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> {
                     auth.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll();
                     auth.requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll();
+                    // Phase 3 (P3-02): anonymous password reset, guarded by RateLimitFilter and OTP rules.
+                    auth.requestMatchers(HttpMethod.POST,
+                            "/api/auth/forgot-password", "/api/auth/reset-password").permitAll();
                     // Webhook is authenticated by SePayWebhookAuthFilter (static API key) before this rule runs.
                     auth.requestMatchers(HttpMethod.POST, "/api/webhooks/sepay").permitAll();
                     auth.requestMatchers("/api/admin/**").hasRole("ADMIN");

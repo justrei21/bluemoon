@@ -6,7 +6,7 @@ import AuthLayout from '../layouts/AuthLayout.jsx';
 import UserLayout from '../layouts/UserLayout.jsx';
 import { getAuthSession } from '../utils/authStorage.js';
 import { financeAdminRoutes } from './financeRoutes.jsx';
-import { phase3AdminRoutes, phase3PortalRoutes } from './phase3Routes.jsx';
+import { phase3AdminRoutes, phase3PortalRoutes, phase3PublicRoutes } from './phase3Routes.jsx';
 import { portalFinanceRoutes } from './portalFinanceRoutes.jsx';
 import { portalResidenceRoutes } from './portalResidenceRoutes.jsx';
 import {
@@ -65,6 +65,9 @@ export default function AppRoutes() {
 
       <Route element={<AuthLayout />}>
         {authPublicRoutes.map((route) => (
+          <Route key={route.path} path={route.path} element={route.element} />
+        ))}
+        {phase3PublicRoutes.map((route) => (
           <Route key={route.path} path={route.path} element={route.element} />
         ))}
       </Route>

@@ -1,7 +1,7 @@
 import { LockOutlined, UserOutlined } from '@ant-design/icons';
 import { Alert, Button, Form, Input, Typography } from 'antd';
 import { useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { login } from '../../../api/authApi.js';
 import { getAuthSession, setAuthSession } from '../../../utils/authStorage.js';
 import {
@@ -119,6 +119,10 @@ export default function LoginPage() {
             autoComplete="current-password"
           />
         </Form.Item>
+
+        <div style={{ textAlign: 'right', marginTop: -8, marginBottom: 16 }}>
+          <Link to="/forgot-password">Quên mật khẩu?</Link>
+        </div>
 
         <Form.Item style={{ marginBottom: 0 }}>
           <Button type="primary" htmlType="submit" loading={submitting} block>
