@@ -37,7 +37,8 @@ class SchemaConstraintIT extends AbstractIntegrationTest {
     @Test
     void ddlAutoValidate_matchesAll21EntitiesAnd5StoredGeneratedColumns() {
         assertThat(environment.getProperty("spring.jpa.hibernate.ddl-auto")).isEqualTo("validate");
-        assertThat(entityManagerFactory.getMetamodel().getEntities()).hasSize(21);
+        // Phase 1 + Phase 2 (Notification, NotificationRecipient, BankTransaction) + Phase 3 (Complaint, PasswordResetOtp).
+        assertThat(entityManagerFactory.getMetamodel().getEntities()).hasSize(26);
 
         Long tableCount = jdbc.queryForObject(
                 """
@@ -46,7 +47,7 @@ class SchemaConstraintIT extends AbstractIntegrationTest {
                   AND LOWER(table_name) <> 'flyway_schema_history'
                 """,
                 Long.class);
-        assertThat(tableCount).isEqualTo(21L);
+        assertThat(tableCount).isEqualTo(26L);
 
         List<String> storedGeneratedCols = jdbc.queryForList(
                 """
@@ -197,7 +198,7 @@ class SchemaConstraintIT extends AbstractIntegrationTest {
         fx.assertViolatesCheckNamed("ck_payments_one_target", sql, g.invoiceId(), null, g.residentContributionId(), ok, "CASH", SAMPLE_TS);
         fx.assertViolatesCheckNamed("ck_payments_one_target", sql, null, g.billId(), g.residentContributionId(), ok, "CASH", SAMPLE_TS);
         fx.assertViolatesCheckNamed("ck_payments_one_target", sql, g.invoiceId(), g.billId(), g.residentContributionId(), ok, "CASH", SAMPLE_TS);
-        fx.assertViolatesCheck(sql, g.invoiceId(), null, null, ok, "SEPAY", SAMPLE_TS);
+        fx.assertViolatesCheck(sql, g.invoiceId(), null, null, ok, "UNKNOWN_METHOD", SAMPLE_TS);
 
         assertThat(fx.insertPayment(g.invoiceId(), null, null, ok, "CASH")).isPositive();
         assertThat(fx.insertPayment(null, g.billId(), null, ok, "BANK_TRANSFER")).isPositive();

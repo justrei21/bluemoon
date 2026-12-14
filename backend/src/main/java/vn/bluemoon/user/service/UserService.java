@@ -1,5 +1,7 @@
 package vn.bluemoon.user.service;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -71,6 +73,27 @@ public class UserService {
                         user.getTokenVersion()));
     }
 
+    @Transactional(readOnly = true)
+    public List<Long> findActiveLinkedPortalUserIds() {
+        return userRepository.findAllActiveLinkedPortalUserIds();
+    }
+
+    @Transactional(readOnly = true)
+    public List<Long> findActiveUserIdsByIds(Collection<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        return userRepository.findActiveUserIdsByIdIn(ids);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Long> findActivePortalUserIdsByHouseholdIds(Collection<Long> householdIds) {
+        if (householdIds == null || householdIds.isEmpty()) {
+            return List.of();
+        }
+        return userRepository.findActivePortalUserIdsByHouseholdIdIn(householdIds);
+    }
+
     /**
      * Loads a user together with resident, household, and apartment graph for login responses.
      */
@@ -80,6 +103,37 @@ public class UserService {
             return Optional.empty();
         }
         return userRepository.findWithResidentGraphByUsername(username.trim());
+    }
+
+    /**
+     * Minimal account view for the password reset flow (P3-02); never exposes the password hash.
+     */
+    public record PasswordResetAccount(Long id, String email, String fullName, UserStatus status) {
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<PasswordResetAccount> findPasswordResetAccount(String username) {
+        if (username == null || username.isBlank()) {
+            return Optional.empty();
+        }
+        return userRepository.findByUsername(username.trim())
+                .map(user -> new PasswordResetAccount(
+                        user.getId(), user.getEmail(), user.getFullName(), user.getStatus()));
+    }
+
+    /**
+     * Sets a new password and revokes every issued JWT by bumping {@code tokenVersion} in the same transaction
+     * (SEC-05). Joins the caller's transaction when one is active.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void resetPasswordAndRevokeTokens(Long userId, String rawPassword) {
+        Objects.requireNonNull(userId, "userId must not be null");
+        Objects.requireNonNull(rawPassword, "rawPassword must not be null");
+        User user = userRepository.findByIdForUpdate(userId)
+                .orElseThrow(() -> new IllegalStateException("User not found for password reset"));
+        user.setPasswordHash(passwordEncoder.encode(rawPassword));
+        user.setTokenVersion(user.getTokenVersion() + 1);
+        userRepository.saveAndFlush(user);
     }
 
     /**

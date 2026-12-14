@@ -62,6 +62,44 @@ public class SecretValidator {
         validateRequiredText("BOOTSTRAP_ADMIN_PHONE", admin.getPhone());
     }
 
+    /**
+     * SePay configuration is mandatory only while the feature is enabled (SPEC 2.3).
+     * The account name is optional because QR rendering tolerates a missing display name.
+     */
+    public void validateSepay(AppProperties.Sepay sepay) {
+        if (sepay == null || !sepay.isEnabled()) {
+            return;
+        }
+        validateRequiredText("app.sepay.webhook-api-key (SEPAY_WEBHOOK_API_KEY)", sepay.getWebhookApiKey());
+        validateRequiredText("app.sepay.bank-code (SEPAY_BANK_CODE)", sepay.getBankCode());
+        validateRequiredText("app.sepay.account-number (SEPAY_ACCOUNT_NUMBER)", sepay.getAccountNumber());
+        if (sepay.getAccountName() != null && sepay.getAccountName().contains("${")) {
+            throw new IllegalStateException(
+                    "Unresolved placeholder detected in configuration: app.sepay.account-name");
+        }
+    }
+
+    /**
+     * SMTP settings are mandatory only while mail delivery is enabled (Phase 3 password reset).
+     * Username/password stay optional for relays that do not require authentication.
+     */
+    public void validateMail(AppProperties.Mail mail) {
+        if (mail == null || !mail.isEnabled()) {
+            return;
+        }
+        validateRequiredText("app.mail.host (MAIL_HOST)", mail.getHost());
+        validateRequiredText("app.mail.from (MAIL_FROM)", mail.getFrom());
+        if (!EMAIL_PATTERN.matcher(mail.getFrom().trim()).matches()) {
+            throw new IllegalStateException("Invalid email format for app.mail.from (MAIL_FROM)");
+        }
+        for (String optional : new String[] {mail.getUsername(), mail.getPassword()}) {
+            if (optional != null && optional.contains("${")) {
+                throw new IllegalStateException(
+                        "Unresolved placeholder detected in configuration: app.mail.username/password");
+            }
+        }
+    }
+
     public void validateRequiredText(String propertyName, String value) {
         if (value == null || value.isBlank()) {
             throw new IllegalStateException("Missing or blank required configuration: " + propertyName);

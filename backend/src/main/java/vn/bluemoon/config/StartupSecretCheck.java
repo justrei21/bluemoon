@@ -21,6 +21,8 @@ public class StartupSecretCheck implements BeanPostProcessor {
                     appProperties.getJwt() == null ? null : appProperties.getJwt().getSecret());
             secretValidator.validateCorsAllowedOrigins(
                     appProperties.getCors() == null ? null : appProperties.getCors().getAllowedOrigins());
+            secretValidator.validateSepay(appProperties.getSepay());
+            secretValidator.validateMail(appProperties.getMail());
         } else if (bean instanceof DataSourceProperties dataSourceProperties) {
             secretValidator.validateDatasourceSecrets(
                     dataSourceProperties.getUrl(),

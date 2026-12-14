@@ -31,6 +31,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private static final String LOGIN_PATH = "/api/auth/login";
     private static final String REGISTER_PATH = "/api/auth/register";
+    private static final String SEPAY_WEBHOOK_PATH = "/api/webhooks/sepay";
     private static final String BEARER_PREFIX = "Bearer ";
 
     private final JwtService jwtService;
@@ -52,7 +53,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return false;
         }
         String path = extractApplicationPath(request);
-        return LOGIN_PATH.equals(path) || REGISTER_PATH.equals(path);
+        return LOGIN_PATH.equals(path) || REGISTER_PATH.equals(path) || SEPAY_WEBHOOK_PATH.equals(path);
     }
 
     @Override

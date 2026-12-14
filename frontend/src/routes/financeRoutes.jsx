@@ -5,6 +5,7 @@ import {
   DollarOutlined,
   FileTextOutlined,
   HeartOutlined,
+  SwapOutlined,
   ThunderboltOutlined,
   WalletOutlined,
 } from '@ant-design/icons';
@@ -17,6 +18,7 @@ import PaymentPage from '../features/payment/pages/PaymentPage.jsx';
 import ContributionPage from '../features/contribution/pages/ContributionPage.jsx';
 import StatisticsPage from '../features/statistics/pages/StatisticsPage.jsx';
 import DashboardPage from '../features/statistics/pages/DashboardPage.jsx';
+import ReconciliationPage from '../features/reconciliation/pages/ReconciliationPage.jsx';
 
 export const financeMenuItems = [
   {
@@ -53,6 +55,11 @@ export const financeMenuItems = [
     key: '/admin/contributions',
     icon: <HeartOutlined />,
     label: 'Quỹ & Đóng góp',
+  },
+  {
+    key: '/admin/reconciliation',
+    icon: <SwapOutlined />,
+    label: 'Đối soát giao dịch',
   },
   {
     key: '/admin/statistics',
@@ -97,5 +104,9 @@ export const financeAdminRoutes = [
   {
     path: 'statistics',
     element: <StatisticsPage />,
+  },
+  {
+    path: 'reconciliation',
+    element: <ReconciliationPage />,
   },
 ];

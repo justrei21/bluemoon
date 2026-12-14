@@ -56,4 +56,7 @@ public class Payment extends BaseEntity {
 
     @Column(name = "note", length = 500, updatable = false)
     private String note;
+
+    @Column(name = "bank_transaction_id", updatable = false)
+    private Long bankTransactionId;
 }

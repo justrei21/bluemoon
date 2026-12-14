@@ -24,6 +24,17 @@ public interface TemporaryResidenceRepository extends JpaRepository<TemporaryRes
     List<TemporaryResidence> findAllByResidentIdOrderByFromDateDescIdDesc(Long residentId);
 
     @Query("""
+            SELECT tr FROM TemporaryResidence tr
+            JOIN FETCH tr.resident r
+            JOIN FETCH tr.household h
+            JOIN FETCH h.apartment a
+            WHERE h.id = :householdId
+            ORDER BY tr.fromDate DESC, tr.id DESC
+            """)
+    List<TemporaryResidence> findAllWithDetailsByHouseholdIdOrderByFromDateDescIdDesc(
+            @Param("householdId") Long householdId);
+
+    @Query("""
             SELECT CASE WHEN COUNT(tr) > 0 THEN true ELSE false END
             FROM TemporaryResidence tr
             WHERE tr.resident.id = :residentId

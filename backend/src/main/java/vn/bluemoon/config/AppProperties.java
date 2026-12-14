@@ -33,6 +33,16 @@ public class AppProperties {
     @NotNull
     private Billing billing = new Billing();
 
+    // Phase 2: SePay QR/webhook. Secrets are validated at startup only when enabled=true.
+    @Valid
+    @NotNull
+    private Sepay sepay = new Sepay();
+
+    // Phase 3: SMTP for password reset OTP. Host/from are validated at startup only when enabled=true.
+    @Valid
+    @NotNull
+    private Mail mail = new Mail();
+
     // Intentionally NOT annotated with @Valid/@NotBlank/@Email:
     // BOOTSTRAP_ADMIN_* variables are required only when DB has no ADMIN user yet.
     private BootstrapAdmin bootstrapAdmin = new BootstrapAdmin();
@@ -70,6 +80,12 @@ public class AppProperties {
         @Min(1)
         private int registerWindowMinutes = 60;
 
+        @Min(1)
+        private int passwordResetMaxRequests = 5;
+
+        @Min(1)
+        private int passwordResetWindowMinutes = 15;
+
         private boolean trustProxyHeaders = false;
 
         private List<String> trustedProxyCidrs = new ArrayList<>();
@@ -83,6 +99,31 @@ public class AppProperties {
         private int dueDay = 15;
 
         private boolean startupCatchupEnabled = true;
+    }
+
+    @Getter
+    @Setter
+    public static class Sepay {
+        private boolean enabled = false;
+        private String webhookApiKey;
+        private String bankCode;
+        private String accountNumber;
+        private String accountName;
+    }
+
+    @Getter
+    @Setter
+    public static class Mail {
+        private boolean enabled = false;
+        private String host;
+
+        @Min(1)
+        @Max(65535)
+        private int port = 587;
+
+        private String username;
+        private String password;
+        private String from;
     }
 
     @Getter

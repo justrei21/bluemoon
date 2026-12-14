@@ -6,6 +6,8 @@ import {
   listAllHouseholds,
   listAllResidents,
 } from '../../../api/residentApi.js';
+import { exportTemporaryStaysReport } from '../../../api/reportApi.js';
+import ExportReportButton from '../../../components/ExportReportButton.jsx';
 import ConvertPermanentModal from '../components/ConvertPermanentModal.jsx';
 import CreateTemporaryAbsenceModal from '../components/CreateTemporaryAbsenceModal.jsx';
 import CreateTemporaryResidenceModal from '../components/CreateTemporaryResidenceModal.jsx';
@@ -146,6 +148,7 @@ export default function TemporaryStayPage() {
           </Text>
         </div>
         <Space wrap>
+          <ExportReportButton onExport={(format) => exportTemporaryStaysReport({ format })} />
           <Button icon={<CalendarOutlined />} onClick={() => setCreateAbsenceOpen(true)}>
             Đăng ký tạm vắng
           </Button>
