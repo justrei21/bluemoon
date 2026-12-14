@@ -89,6 +89,8 @@ public class SecurityConfig {
                             "/api/portal/bills/*/qr",
                             "/api/portal/invoices/*/qr",
                             "/api/portal/contributions/*/qr").hasRole("USER");
+                    // Phase 3 (P3-01): residents submit complaints for their own household only.
+                    auth.requestMatchers(HttpMethod.POST, "/api/portal/complaints").hasRole("USER");
                     if (isDevProfile) {
                         auth.requestMatchers(
                                 HttpMethod.GET,
