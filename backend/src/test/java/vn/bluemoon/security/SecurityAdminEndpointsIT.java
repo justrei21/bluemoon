@@ -67,7 +67,8 @@ class SecurityAdminEndpointsIT extends AbstractIntegrationTest {
             new EndpointCase(HttpMethod.GET, "/api/contribution-types", true),
             new EndpointCase(HttpMethod.GET, "/api/contributions", true),
             new EndpointCase(HttpMethod.GET, "/api/statistics/contributions", true),
-            new EndpointCase(HttpMethod.GET, "/api/admin/notifications", true));
+            new EndpointCase(HttpMethod.GET, "/api/admin/notifications", true),
+            new EndpointCase(HttpMethod.GET, "/api/admin/complaints", true));
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ApplicationContext applicationContext;
@@ -118,6 +119,11 @@ class SecurityAdminEndpointsIT extends AbstractIntegrationTest {
             if ("SePayWebhookController".equals(targetClass.getSimpleName())) {
                 continue;
             }
+            // Phase 3 (P3-02): anonymous forgot/reset password, protected by rate limit + OTP instead of roles.
+            if ("PasswordResetController".equals(targetClass.getSimpleName())) {
+                assertThat(annotation).isNull();
+                continue;
+            }
             assertThat(NON_ADMIN_CONTROLLERS).doesNotContain(targetClass.getSimpleName());
             assertThat(annotation)
                     .as("Controller %s must declare @PreAuthorize(\"hasRole('ADMIN')\")", targetClass.getSimpleName())
@@ -127,8 +133,8 @@ class SecurityAdminEndpointsIT extends AbstractIntegrationTest {
         }
 
         assertThat(adminControllers)
-                .hasSizeGreaterThanOrEqualTo(17)
-                .contains("AdminNotificationController");
+                .hasSizeGreaterThanOrEqualTo(18)
+                .contains("AdminNotificationController", "AdminComplaintController");
     }
 
     @Test
