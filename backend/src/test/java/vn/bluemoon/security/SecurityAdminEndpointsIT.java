@@ -67,8 +67,7 @@ class SecurityAdminEndpointsIT extends AbstractIntegrationTest {
             new EndpointCase(HttpMethod.GET, "/api/contribution-types", true),
             new EndpointCase(HttpMethod.GET, "/api/contributions", true),
             new EndpointCase(HttpMethod.GET, "/api/statistics/contributions", true),
-            new EndpointCase(HttpMethod.GET, "/api/admin/notifications", true),
-            new EndpointCase(HttpMethod.GET, "/api/admin/complaints", true));
+            new EndpointCase(HttpMethod.GET, "/api/admin/notifications", true));
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ApplicationContext applicationContext;
@@ -128,8 +127,8 @@ class SecurityAdminEndpointsIT extends AbstractIntegrationTest {
         }
 
         assertThat(adminControllers)
-                .hasSizeGreaterThanOrEqualTo(18)
-                .contains("AdminNotificationController", "AdminComplaintController");
+                .hasSizeGreaterThanOrEqualTo(17)
+                .contains("AdminNotificationController");
     }
 
     @Test

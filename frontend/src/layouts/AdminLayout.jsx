@@ -2,7 +2,6 @@ import { KeyOutlined, LogoutOutlined, UserOutlined } from '@ant-design/icons';
 import { Button, Layout, Menu, Space, Tag, Typography } from 'antd';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { financeMenuItems } from '../routes/financeRoutes.jsx';
-import { phase3AdminMenuItems } from '../routes/phase3Routes.jsx';
 import { residenceMenuItems } from '../routes/residenceRoutes.jsx';
 import { clearAuthSession, getAuthSession } from '../utils/authStorage.js';
 
@@ -21,12 +20,6 @@ const sidebarMenuItems = [
     type: 'group',
     label: 'Cư dân & Hệ thống',
     children: residenceMenuItems,
-  },
-  {
-    key: 'group-support',
-    type: 'group',
-    label: 'Hỗ trợ cư dân',
-    children: phase3AdminMenuItems,
   },
 ];
 
