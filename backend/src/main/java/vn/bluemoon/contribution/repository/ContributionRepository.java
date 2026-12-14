@@ -14,6 +14,9 @@ public interface ContributionRepository extends JpaRepository<Contribution, Long
 
     List<Contribution> findAllByStatusOrderByStartDateDescIdDesc(ContributionStatus status);
 
+    List<Contribution> findAllByStatusInOrderByStartDateDescIdDesc(
+            List<ContributionStatus> statuses);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT c FROM Contribution c WHERE c.id = :id")
     Optional<Contribution> findByIdForUpdate(@Param("id") Long id);
