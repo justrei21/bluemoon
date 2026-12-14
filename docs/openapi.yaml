@@ -3532,50 +3532,6 @@ components:
       type: string
       enum: [FACILITY, SECURITY, HYGIENE, NOISE, FEE, OTHER]
 
-    ForgotPasswordRequest:
-      type: object
-      additionalProperties: false
-      description: Phase 3 (P3-02). Email chỉ dùng để đối chiếu với email đã lưu của tài khoản (không dùng để gửi tới địa chỉ khác).
-      required:
-        - username
-      properties:
-        username:
-          type: string
-          minLength: 1
-          maxLength: 50
-          example: resident01
-        email:
-          type: string
-          format: email
-          maxLength: 254
-          nullable: true
-          example: resident01@example.com
-
-    ResetPasswordRequest:
-      type: object
-      additionalProperties: false
-      description: Phase 3 (P3-02). OTP gồm đúng 6 chữ số, hiệu lực 5 phút, dùng 1 lần, khoá sau 5 lần nhập sai.
-      required:
-        - username
-        - otp
-        - newPassword
-      properties:
-        username:
-          type: string
-          minLength: 1
-          maxLength: 50
-          example: resident01
-        otp:
-          type: string
-          pattern: '^\d{6}$'
-          example: '123456'
-        newPassword:
-          type: string
-          format: password
-          minLength: 8
-          maxLength: 72
-          example: NewSecret123!
-
     CreateComplaintRequest:
       type: object
       additionalProperties: false
@@ -3696,68 +3652,6 @@ paths:
           $ref: '#/components/responses/BadRequest400'
         '401':
           $ref: '#/components/responses/Unauthorized401'
-        '429':
-          $ref: '#/components/responses/RateLimited429'
-        '500':
-          $ref: '#/components/responses/InternalError500'
-
-  /api/auth/forgot-password:
-    post:
-      tags: [Auth]
-      operationId: forgotPassword
-      summary: Yêu cầu mã OTP đặt lại mật khẩu qua email (Phase 3)
-      description: |
-        Vai trò cho phép: Public (ẩn danh). Giới hạn tần suất theo IP (mặc định 5 request/15 phút → `429`).
-        Email nhận mã luôn lấy từ tài khoản trong DB theo `username`; nếu client gửi `email` thì phải khớp (không phân biệt hoa thường).
-        Chỉ tài khoản `ACTIVE` mới được cấp mã. Phản hồi **luôn trung lập** (cùng `200` và cùng thông điệp) dù tài khoản không tồn tại,
-        không `ACTIVE` hay email không khớp. Mã cũ chưa dùng bị vô hiệu khi cấp mã mới; OTP chỉ lưu dạng hash và không bao giờ có trong response/log.
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ForgotPasswordRequest'
-      responses:
-        '200':
-          description: Phản hồi trung lập
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiEmptyResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest400'
-        '429':
-          $ref: '#/components/responses/RateLimited429'
-        '500':
-          $ref: '#/components/responses/InternalError500'
-
-  /api/auth/reset-password:
-    post:
-      tags: [Auth]
-      operationId: resetPassword
-      summary: Đặt lại mật khẩu bằng mã OTP (Phase 3)
-      description: |
-        Vai trò cho phép: Public (ẩn danh). Giới hạn tần suất theo IP (mặc định 5 request/15 phút → `429`).
-        Mọi lỗi OTP (sai, hết hạn, đã dùng, đã khoá sau 5 lần sai, tài khoản không hợp lệ) trả cùng `400 BUSINESS_RULE`.
-        Thành công: trong cùng transaction băm BCrypt mật khẩu mới, đánh dấu OTP đã dùng và tăng `tokenVersion`
-        (mọi JWT cũ bị thu hồi → `401`). Người dùng phải đăng nhập lại.
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ResetPasswordRequest'
-      responses:
-        '200':
-          description: Đặt lại mật khẩu thành công
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiEmptyResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest400'
         '429':
           $ref: '#/components/responses/RateLimited429'
         '500':

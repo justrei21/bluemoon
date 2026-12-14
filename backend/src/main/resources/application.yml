@@ -39,8 +39,6 @@ app:
     login-ip-max-attempts: 30
     register-max-requests: 5
     register-window-minutes: 60
-    password-reset-max-requests: 5
-    password-reset-window-minutes: 15
     trust-proxy-headers: false
     # Danh sách CIDR proxy tin cậy cho phép đọc header IP (mặc định rỗng = chỉ lấy remoteAddr)
     trusted-proxy-cidrs: []
@@ -55,14 +53,6 @@ app:
     bank-code: ${SEPAY_BANK_CODE:}
     account-number: ${SEPAY_ACCOUNT_NUMBER:}
     account-name: ${SEPAY_ACCOUNT_NAME:}
-  # Phase 3: SMTP gửi OTP quên mật khẩu. MAIL_ENABLED=false (mặc định) = không gửi mail, không log OTP.
-  mail:
-    enabled: ${MAIL_ENABLED:false}
-    host: ${MAIL_HOST:}
-    port: ${MAIL_PORT:587}
-    username: ${MAIL_USERNAME:}
-    password: ${MAIL_PASSWORD:}
-    from: ${MAIL_FROM:}
   bootstrap-admin:
     username: ${BOOTSTRAP_ADMIN_USERNAME:}
     password: ${BOOTSTRAP_ADMIN_PASSWORD:}
