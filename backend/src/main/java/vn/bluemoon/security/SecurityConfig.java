@@ -41,6 +41,7 @@ public class SecurityConfig {
             HttpSecurity http,
             RateLimitFilter rateLimitFilter,
             JwtAuthenticationFilter jwtAuthenticationFilter,
+            SePayWebhookAuthFilter sePayWebhookAuthFilter,
             ApiErrorWriter apiErrorWriter,
             CorsConfigurationSource corsConfigurationSource,
             Environment environment) throws Exception {
@@ -66,15 +67,28 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> {
                     auth.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll();
                     auth.requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll();
+                    // Webhook is authenticated by SePayWebhookAuthFilter (static API key) before this rule runs.
+                    auth.requestMatchers(HttpMethod.POST, "/api/webhooks/sepay").permitAll();
                     auth.requestMatchers("/api/admin/**").hasRole("ADMIN");
                     auth.requestMatchers(
                             "/api/fee-units/**",
                             "/api/utility-bills/**",
                             "/api/invoices/**",
                             "/api/bills/**",
-                            "/api/payments/**").hasRole("ADMIN");
+                            "/api/payments/**",
+                            "/api/contributions/**",
+                            "/api/contribution-types/**",
+                            "/api/statistics/**").hasRole("ADMIN");
                     auth.requestMatchers(HttpMethod.GET, "/api/me").hasAnyRole("USER", "ADMIN");
                     auth.requestMatchers(HttpMethod.PUT, "/api/me", "/api/me/password").hasAnyRole("USER", "ADMIN");
+                    // Phase 2 resident portal: USER only (ADMIN is intentionally rejected with 403).
+                    auth.requestMatchers(HttpMethod.GET, "/api/portal/**").hasRole("USER");
+                    auth.requestMatchers(HttpMethod.PATCH, "/api/portal/notifications/*/read").hasRole("USER");
+                    auth.requestMatchers(
+                            HttpMethod.POST,
+                            "/api/portal/bills/*/qr",
+                            "/api/portal/invoices/*/qr",
+                            "/api/portal/contributions/*/qr").hasRole("USER");
                     if (isDevProfile) {
                         auth.requestMatchers(
                                 HttpMethod.GET,
@@ -85,6 +99,7 @@ public class SecurityConfig {
                     auth.anyRequest().denyAll();
                 })
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(sePayWebhookAuthFilter, JwtAuthenticationFilter.class)
                 .addFilterBefore(rateLimitFilter, JwtAuthenticationFilter.class);
 
         return http.build();
@@ -122,6 +137,14 @@ public class SecurityConfig {
     @Bean
     public FilterRegistrationBean<RateLimitFilter> rateLimitFilterRegistration(RateLimitFilter filter) {
         FilterRegistrationBean<RateLimitFilter> registration = new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
+    }
+
+    @Bean
+    public FilterRegistrationBean<SePayWebhookAuthFilter> sePayWebhookAuthFilterRegistration(
+            SePayWebhookAuthFilter filter) {
+        FilterRegistrationBean<SePayWebhookAuthFilter> registration = new FilterRegistrationBean<>(filter);
         registration.setEnabled(false);
         return registration;
     }

@@ -5,3 +5,11 @@ spring:
 app:
   billing:
     startup-catchup-enabled: false
+  # Non-secret placeholder values used only by tests (never a real SePay key).
+  sepay:
+    enabled: true
+    webhook-api-key: test-only-sepay-key-0123456789
+    bank-code: TESTBANK
+    # Quoted: unquoted YAML turns 0000000000 into the integer 0.
+    account-number: "0000000000"
+    account-name: BLUEMOON TEST

@@ -6,6 +6,8 @@ import AuthLayout from '../layouts/AuthLayout.jsx';
 import UserLayout from '../layouts/UserLayout.jsx';
 import { getAuthSession } from '../utils/authStorage.js';
 import { financeAdminRoutes } from './financeRoutes.jsx';
+import { portalFinanceRoutes } from './portalFinanceRoutes.jsx';
+import { portalResidenceRoutes } from './portalResidenceRoutes.jsx';
 import {
   accountRoutes,
   authPublicRoutes,
@@ -20,7 +22,7 @@ function HomeRedirect() {
   if (session.role === 'ADMIN') {
     return <Navigate to="/admin/dashboard" replace />;
   }
-  return <Navigate to="/profile" replace />;
+  return <Navigate to="/portal/apartment" replace />;
 }
 
 function ForbiddenPage() {
@@ -79,6 +81,21 @@ export default function AppRoutes() {
           <Route key={route.path} path={route.path} element={route.element} />
         ))}
         {residenceAdminRoutes.map((route) => (
+          <Route key={route.path} path={route.path} element={route.element} />
+        ))}
+      </Route>
+
+      <Route
+        element={
+          <AuthGuard allowedRoles={['USER']}>
+            <UserLayout />
+          </AuthGuard>
+        }
+      >
+        {portalResidenceRoutes.map((route) => (
+          <Route key={route.path} path={route.path} element={route.element} />
+        ))}
+        {portalFinanceRoutes.map((route) => (
           <Route key={route.path} path={route.path} element={route.element} />
         ))}
       </Route>

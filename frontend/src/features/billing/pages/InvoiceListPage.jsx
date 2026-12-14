@@ -7,12 +7,13 @@
  *   3. Xem danh sách Invoice của hộ, click vào để xem chi tiết.
  *   4. Hủy Invoice UNPAID.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  Button, Card, Form, Input, InputNumber, message,
-  Modal, Space, Table, Tag, Typography,
+  Button, Card, Form, Input, message,
+  Modal, Select, Space, Table, Tag, Typography,
 } from 'antd';
 import { useNavigate } from 'react-router-dom';
+import { listHouseholds } from '../../../api/householdApi.js';
 import { cancelInvoice, createInvoice, getInvoicesByHousehold, getUnpaidBills } from '../../../api/invoiceApi.js';
 import { formatCurrencyVnd, formatDate } from '../../../utils/format.js';
 
@@ -24,6 +25,19 @@ export default function InvoiceListPage() {
   const navigate = useNavigate();
 
   const [householdId, setHouseholdId] = useState('');
+  const [householdOptions, setHouseholdOptions] = useState([]);
+
+  useEffect(() => {
+    listHouseholds({ page: 0, size: 100 })
+      .then((r) => {
+        const items = r?.items ?? [];
+        setHouseholdOptions(items.map((h) => ({
+          value: h.id,
+          label: `${h.apartmentCode} — ${h.code}`,
+        })));
+      })
+      .catch((e) => message.error('Không tải được danh sách hộ: ' + (e?.response?.status ?? e?.message)));
+  }, []);
   const [loading, setLoading] = useState(false);
   const [bills, setBills] = useState([]);
   const [invoices, setInvoices] = useState([]);
@@ -129,12 +143,14 @@ export default function InvoiceListPage() {
       {/* Search bar */}
       <Card style={{ marginBottom: 16 }}>
         <Space>
-          <InputNumber
-            placeholder="ID hộ gia đình"
+          <Select
+            placeholder="Chọn căn hộ"
             value={householdId || undefined}
             onChange={(v) => setHouseholdId(v || '')}
-            style={{ width: 180 }}
-            min={1}
+            options={householdOptions}
+            showSearch
+            filterOption={(input, opt) => opt.label.toLowerCase().includes(input.toLowerCase())}
+            style={{ width: 240 }}
           />
           <Button type="primary" onClick={handleSearch} loading={loading}>
             Tìm kiếm

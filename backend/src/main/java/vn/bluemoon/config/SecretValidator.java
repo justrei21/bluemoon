@@ -62,6 +62,23 @@ public class SecretValidator {
         validateRequiredText("BOOTSTRAP_ADMIN_PHONE", admin.getPhone());
     }
 
+    /**
+     * SePay configuration is mandatory only while the feature is enabled (SPEC 2.3).
+     * The account name is optional because QR rendering tolerates a missing display name.
+     */
+    public void validateSepay(AppProperties.Sepay sepay) {
+        if (sepay == null || !sepay.isEnabled()) {
+            return;
+        }
+        validateRequiredText("app.sepay.webhook-api-key (SEPAY_WEBHOOK_API_KEY)", sepay.getWebhookApiKey());
+        validateRequiredText("app.sepay.bank-code (SEPAY_BANK_CODE)", sepay.getBankCode());
+        validateRequiredText("app.sepay.account-number (SEPAY_ACCOUNT_NUMBER)", sepay.getAccountNumber());
+        if (sepay.getAccountName() != null && sepay.getAccountName().contains("${")) {
+            throw new IllegalStateException(
+                    "Unresolved placeholder detected in configuration: app.sepay.account-name");
+        }
+    }
+
     public void validateRequiredText(String propertyName, String value) {
         if (value == null || value.isBlank()) {
             throw new IllegalStateException("Missing or blank required configuration: " + propertyName);

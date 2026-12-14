@@ -33,6 +33,11 @@ public class AppProperties {
     @NotNull
     private Billing billing = new Billing();
 
+    // Phase 2: SePay QR/webhook. Secrets are validated at startup only when enabled=true.
+    @Valid
+    @NotNull
+    private Sepay sepay = new Sepay();
+
     // Intentionally NOT annotated with @Valid/@NotBlank/@Email:
     // BOOTSTRAP_ADMIN_* variables are required only when DB has no ADMIN user yet.
     private BootstrapAdmin bootstrapAdmin = new BootstrapAdmin();
@@ -83,6 +88,16 @@ public class AppProperties {
         private int dueDay = 15;
 
         private boolean startupCatchupEnabled = true;
+    }
+
+    @Getter
+    @Setter
+    public static class Sepay {
+        private boolean enabled = false;
+        private String webhookApiKey;
+        private String bankCode;
+        private String accountNumber;
+        private String accountName;
     }
 
     @Getter

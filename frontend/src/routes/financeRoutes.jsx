@@ -8,7 +8,6 @@ import {
   ThunderboltOutlined,
   WalletOutlined,
 } from '@ant-design/icons';
-import PlaceholderPage from '../components/PlaceholderPage.jsx';
 import FeeRatesPage from '../features/fee/pages/FeeRatesPage.jsx';
 import BillingPage from '../features/billing/pages/BillingPage.jsx';
 import UtilityBatchPage from '../features/billing/pages/UtilityBatchPage.jsx';
